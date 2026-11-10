@@ -85,7 +85,6 @@ function kindLabel(r: PersonKindEnumData) {
       {
         STUDENT: 'Student',
         TEACHER: 'Teacher',
-        PARENT: 'Parent',
         STAFF: 'Staff',
       } as Record<PersonKindEnumData, string>
     )[r] ?? r
