@@ -236,31 +236,6 @@ importers:
         specifier: ^4.3.0
         version: 4.3.3
 
-  packages/auth-utils:
-    dependencies:
-      bcryptjs:
-        specifier: ^3.0.3
-        version: 3.0.3
-      jsonwebtoken:
-        specifier: ^9.0.2
-        version: 9.0.3
-      otpauth:
-        specifier: ^9.3.0
-        version: 9.5.2
-      tslib:
-        specifier: ^2.8.1
-        version: 2.8.1
-    devDependencies:
-      '@paideon/typescript-config':
-        specifier: workspace:*
-        version: link:../../tooling/typescript-config
-      '@types/jsonwebtoken':
-        specifier: ^9.0.5
-        version: 9.0.10
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
-
   packages/config:
     dependencies:
       '@paideon/tokens':
@@ -322,19 +297,6 @@ importers:
         version: 6.0.3
 
   packages/tokens:
-    devDependencies:
-      '@paideon/typescript-config':
-        specifier: workspace:*
-        version: link:../../tooling/typescript-config
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
-
-  packages/transport:
-    dependencies:
-      tslib:
-        specifier: ^2.8.1
-        version: 2.8.1
     devDependencies:
       '@paideon/typescript-config':
         specifier: workspace:*
@@ -5943,6 +5905,7 @@ packages:
   image-size@0.5.5:
     resolution: {integrity: sha512-6TDAlDPZxUFCv+fuOkIoXT/V/f3Qbq8e37p+YOiYrUv3v9cc3/6x78VdfPgFVaB9dZYeLUfKgHRebpkm/oP2VQ==}
     engines: {node: '>=0.10.0'}
+    deprecated: Please migrate to image-size@2.x
     hasBin: true
 
   immediate@3.0.6:
@@ -6952,6 +6915,7 @@ packages:
 
   node-abort-controller@3.1.1:
     resolution: {integrity: sha512-AGK2yQKIjRuqnc6VkX2Xj5d+QW8xZ87pa1UK6yA6ouUyuxfHuMP6umE5QK7UmTeOAymo+Zx1Fxiuw9rVx8taHQ==}
+    deprecated: This package is no longer needed on supported Node.js versions. Node.js 16+ includes AbortController and AbortSignal as built-in globals. All Node.js versions requiring this polyfill are end-of-life. Use the built-in globals instead.
 
   node-addon-api@7.1.1:
     resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
@@ -7048,9 +7012,6 @@ packages:
   ora@5.4.1:
     resolution: {integrity: sha512-5b6Y85tPxZZ7QytO+BQzysW31HJku27cRIlkbAXaNx+BdcVi+LlRFmVXzeF6a7JCwJpyw5c4b+YSVImQIrBpuQ==}
     engines: {node: '>=10'}
-
-  otpauth@9.5.2:
-    resolution: {integrity: sha512-GQ5emWR/x1tcExT62IBT0UfO95wZzJZyxYOJOGVeQF47SYEN9vmh0vISvDZaNMuFJRG+IaWCKtfm+t9Bfoal6w==}
 
   oxc-resolver@11.18.0:
     resolution: {integrity: sha512-Fv/b05AfhpYoCDvsog6tgsDm2yIwIeJafpMFLncNwKHRYu+Y1xQu5Q/rgUn7xBfuhNgjtPO7C0jCf7p2fLDj1g==}
@@ -11416,7 +11377,8 @@ snapshots:
   '@noble/hashes@1.4.0':
     optional: true
 
-  '@noble/hashes@2.4.0': {}
+  '@noble/hashes@2.4.0':
+    optional: true
 
   '@node-rs/xxhash-android-arm-eabi@1.7.8':
     optional: true
@@ -16814,10 +16776,6 @@ snapshots:
       log-symbols: 4.1.0
       strip-ansi: 6.0.1
       wcwidth: 1.0.1
-
-  otpauth@9.5.2:
-    dependencies:
-      '@noble/hashes': 2.4.0
 
   oxc-resolver@11.18.0:
     optionalDependencies:
