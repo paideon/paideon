@@ -18,8 +18,6 @@ export default function HomePage() {
 
   // Extras follow what the person can do, not who they are.
   const atTheDesk = can(user, 'library.desk');
-  // Parents have no library membership. Everyone else may have books out.
-  const mayBorrow = user.kind !== 'PARENT';
 
   return (
     <div className="grid gap-space-8 lg:grid-cols-[1fr_20rem]">
@@ -30,7 +28,7 @@ export default function HomePage() {
         />
         <HomeTiles tiles={tiles} />
         {atTheDesk && <LibraryDeskStats />}
-        {mayBorrow && <DueSoonList />}
+        <DueSoonList />
       </div>
       <aside aria-label="Your ID badge">
         <HomeBadge />

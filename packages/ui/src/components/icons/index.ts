@@ -5,5 +5,5 @@ export { Icon } from './Icon';
 export type { IconProps } from './Icon';
 export type { IconName } from './registry';
 
-// Brand icons (moved from ../brand)
-export { SchoolLogo } from './brand/SchoolLogo';
+// Brand
+export { BrandMark } from './brand/BrandMark';

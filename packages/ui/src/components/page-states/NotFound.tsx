@@ -5,7 +5,7 @@ import { motion, useTransform } from 'framer-motion';
 import { useCountUp } from '../../hooks/useCountUp';
 import { cn } from '../../utilities/cn';
 import { ButtonLink } from '../atoms/ButtonLink';
-import { SchoolLogo } from '../icons/brand/SchoolLogo';
+import { BrandMark } from '../icons/brand/BrandMark';
 import { Divider } from '../layout/Divider';
 import { NavLink } from '../navigation/NavLink';
 import { EyebrowLabel } from '../typography/EyebrowLabel';
@@ -53,9 +53,9 @@ export function NotFoundPage({
   return (
     <main className="min-h-screen bg-green-base flex flex-col items-center justify-center py-space-16 px-space-6 relative overflow-hidden">
       <div className="relative z-10 text-center max-w-prose">
-        {/* School crest */}
+        {/* Brand mark */}
         <div className="mb-space-8 flex justify-center">
-          <SchoolLogo variant="crest-only" size="lg" />
+          <BrandMark size="lg" />
         </div>
 
         {/* Animated 404 heading */}

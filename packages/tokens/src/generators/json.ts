@@ -1,8 +1,8 @@
 // packages/tokens/src/generators/json.ts
 
 // Flattens every token group into a single {name, value, category} list
-// for documentation and dev tooling — e.g. packages/ui's TokensViewer.tsx,
-// or a future static docs page. Pure data, no filesystem access.
+// for documentation and dev tooling, or a future static docs page. Pure data,
+// no filesystem access.
 
 import {
   blur,

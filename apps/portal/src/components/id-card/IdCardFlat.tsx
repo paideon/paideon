@@ -1,4 +1,4 @@
-import { SchoolLogo } from '@paideon/ui';
+import { BrandMark } from '@paideon/ui';
 
 import type { BadgeDetails } from '@/lib/badge';
 
@@ -67,8 +67,8 @@ export function IdCardFlat({ details, photoUrl, width = '85.6mm' }: Props) {
           gap: '2.5cqw',
         }}
       >
-        <div style={{ width: '9cqw', flexShrink: 0 }}>
-          <SchoolLogo variant="crest-only" />
+        <div style={{ width: '9cqw', flexShrink: 0, color: GOLD }}>
+          <BrandMark />
         </div>
         <div style={{ lineHeight: 1.15 }}>
           <div

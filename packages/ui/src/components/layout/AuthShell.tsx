@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 
 import { cn } from '../../utilities/cn';
-import { SchoolLogo } from '../icons/brand/SchoolLogo';
+import { BrandMark } from '../icons/brand/BrandMark';
 import { Heading } from '../typography/Heading';
 import { Text } from '../typography/Text';
 
@@ -35,11 +35,11 @@ export function AuthShell({
           className,
         )}
       >
-        {/* Brand panel: solid brand green with the vivid crest, in BOTH themes.
+        {/* Brand panel: solid brand green with the brand mark, in BOTH themes.
             Uses the on-brand tokens, not text-inverse (which flips in dark). */}
         <aside className="hidden flex-col items-center justify-center gap-space-6 bg-surface-brand p-space-10 text-center md:flex">
           <div className="w-48">
-            <SchoolLogo variant="crest-only" color="brand-gold" />
+            <BrandMark />
           </div>
           <Heading level="h3" className="text-text-on-brand">
             {brandName}

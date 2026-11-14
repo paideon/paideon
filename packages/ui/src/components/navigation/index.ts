@@ -1,6 +1,4 @@
-export { Accordion } from './Accordion';
 export { Breadcrumb } from './Breadcrumb';
-export { FilterBar } from './FilterBar';
 export { NavLink } from './NavLink';
 export { Pagination } from './Pagination';
 export { SearchInput } from './SearchInput';

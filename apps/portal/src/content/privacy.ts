@@ -23,7 +23,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     heading: 'What we keep',
     paragraphs: [
       'For every person with a record: name, date of birth, gender, school or staff number, class and the school email address used to sign in.',
-      'For students we also keep the guardians’ names and contact details, the student’s home address and the school medium and stream.',
+      'For students we also keep the guardians’ names and contact details, the student’s home address and and the school medium.',
     ],
   },
   {
