@@ -222,6 +222,8 @@ model School {
   // Layer 29
 
   // People
+  accessRoles          AccessRole[]
+  memberRoles          MemberRole[]
   capabilityGrants     CapabilityGrant[]
   studentStatusChanges StudentStatusChange[]
 }
@@ -345,7 +347,8 @@ model User {
   teacherProfile TeacherProfile?
   staffProfile   StaffProfile?
 
-  // What this person may do (see CapabilityGrant)
+  // What this person may do: roles, plus single extra grants
+  memberRoles          MemberRole[]
   capabilityGrants     CapabilityGrant[]
   studentStatusChanges StudentStatusChange[] @relation("StudentStatusChanges")
 
@@ -451,14 +454,18 @@ model StudentStatusChange {
 //
 //   capability  e.g. 'people.read' (CAPABILITY_VALUES in @paideon/contracts)
 //   scope       'SCHOOL', 'GRADE:7' or 'CLASS:<classId>'
+// A single extra capability given straight to one person, on top of their
+// roles. It carries the reason it was given and can expire.
 model CapabilityGrant {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   schoolId   String
   userId     String
   capability String
-  scope      String   @default("SCHOOL")
-  grantedBy  String?
-  grantedAt  DateTime @default(now())
+  scope      String    @default("SCHOOL")
+  reason     String
+  expiresAt  DateTime?
+  grantedBy  String
+  grantedAt  DateTime  @default(now())
 
   school School @relation(fields: [schoolId], references: [id])
   user   User   @relation(fields: [userId], references: [id])
@@ -466,6 +473,59 @@ model CapabilityGrant {
   @@unique([userId, capability, scope])
   @@index([userId])
   @@index([schoolId, capability])
+}
+
+// A named bundle of capabilities, edited by the super admin. The capability
+// NAMES live in code (packages/contracts); which role holds which is data.
+model AccessRole {
+  id              String       @id @default(cuid())
+  schoolId        String
+  key             String
+  name            String
+  description     String?
+  /// Created by the system: cannot be deleted.
+  isSystem        Boolean      @default(false)
+  /// The super admin: cannot be edited, always holds every capability.
+  locked          Boolean      @default(false)
+  /// Kinds of person who hold this role without being given it.
+  defaultForKinds PersonKind[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  school       School           @relation(fields: [schoolId], references: [id])
+  capabilities RoleCapability[]
+  members      MemberRole[]
+
+  @@unique([schoolId, key])
+}
+
+model RoleCapability {
+  id         String @id @default(cuid())
+  roleId     String
+  capability String
+
+  role AccessRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, capability])
+}
+
+// A person holding a role, at a scope: 'SCHOOL', 'GRADE:7' or 'CLASS:<id>'.
+model MemberRole {
+  id         String   @id @default(cuid())
+  schoolId   String
+  userId     String
+  roleId     String
+  scope      String   @default("SCHOOL")
+  assignedBy String
+  createdAt  DateTime @default(now())
+
+  school School     @relation(fields: [schoolId], references: [id])
+  user   User       @relation(fields: [userId], references: [id])
+  role   AccessRole @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId, scope])
+  @@index([userId])
+  @@index([schoolId, roleId])
 }
 
 // =============================================================================
