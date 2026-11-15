@@ -1,8 +1,10 @@
 // Capabilities: what a person is allowed to do, and where.
 //
-// A capability is granted with a scope: the whole school, one grade, or one
-// class. Presets are only named bundles of capabilities (see capability-presets.ts).
-// The names below are the ones defined in 00-FOUNDATIONS.md section 4.
+// A capability is held with a scope: the whole school, one grade, or one
+// class. People get capabilities through ROLES (stored in the database, edited
+// by the super admin; see system-roles.ts) and through single extra grants.
+// Only a developer adds a capability: add its name here, then a row in
+// capability-registry.ts.
 
 import { z } from 'zod';
 
@@ -16,6 +18,8 @@ export const CAPABILITY_VALUES = [
   'entry.coordinate',
   'stats.view',
   'stats.sensitive',
+  'library.catalog.read',
+  'library.own.read',
   'library.desk',
   'library.members.read',
   'library.manage',

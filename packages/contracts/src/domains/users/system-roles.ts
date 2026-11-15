@@ -15,7 +15,7 @@ import type {
 } from './capability.ts';
 import { CAPABILITY_VALUES } from './capability.ts';
 import { expandGrants } from './capability-registry.ts';
-import type { RoleEnumData } from './role.ts';
+import type { PersonKindEnumData } from './person-kind.ts';
 
 export type SystemRoleDefinition = {
   /** Stable key used by code and the seed. Lowercase, hyphens. */
@@ -24,10 +24,16 @@ export type SystemRoleDefinition = {
   description: string;
   capabilities: readonly CapabilityEnumData[];
   /**
-   * Kinds of person (the legacy `User.role` column) who hold this role
-   * without being given it. Reader is held by everyone who may borrow.
+   * Kinds of person who hold this role without being given it. Reader is
+   * held by everyone, so every signed-in person can search the catalog and
+   * see their own borrowing.
    */
-  defaultForKinds: readonly RoleEnumData[];
+  defaultForKinds: readonly PersonKindEnumData[];
+  /**
+   * The role covers ONE grade or ONE class instead of the whole school: a
+   * section head is given GRADE:n, a class teacher CLASS:id.
+   */
+  scoped?: 'GRADE' | 'CLASS';
   /** Locked roles cannot be edited or deleted, and always hold everything. */
   locked: boolean;
 };
@@ -39,7 +45,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description:
       'Searches the catalog and sees their own loans, due dates, fines and history.',
     capabilities: ['library.catalog.read', 'library.own.read'],
-    defaultForKinds: ['STUDENT', 'TEACHER', 'STAFF', 'LIBRARIAN', 'ADMIN'],
+    defaultForKinds: ['STUDENT', 'TEACHER', 'STAFF'],
     locked: false,
   },
   {
@@ -57,6 +63,55 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     locked: false,
   },
   {
+    key: 'principal',
+    name: 'Principal',
+    description: 'Sees every record and the statistics, and the audit log.',
+    capabilities: [
+      'people.read',
+      'people.sensitive.read',
+      'stats.view',
+      'stats.sensitive',
+      'library.reports',
+      'audit.view',
+    ],
+    defaultForKinds: [],
+    locked: false,
+  },
+  {
+    key: 'section-head',
+    name: 'Section head',
+    description: 'Sees the students and statistics of one grade.',
+    capabilities: ['people.read', 'stats.view'],
+    defaultForKinds: [],
+    scoped: 'GRADE',
+    locked: false,
+  },
+  {
+    key: 'class-teacher',
+    name: 'Class teacher',
+    description: 'Sees the students of one class.',
+    capabilities: ['people.read'],
+    defaultForKinds: [],
+    scoped: 'CLASS',
+    locked: false,
+  },
+  {
+    key: 'clerk',
+    name: 'Office clerk',
+    description: 'Keeps the people records and accounts, and does data entry.',
+    capabilities: [
+      'people.read',
+      'people.sensitive.read',
+      'people.write',
+      'accounts.manage',
+      'school.manage',
+      'entry.use',
+      'entry.coordinate',
+    ],
+    defaultForKinds: [],
+    locked: false,
+  },
+  {
     key: 'super-admin',
     name: 'Super admin',
     description:
@@ -68,12 +123,6 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
 ];
 
 export const SYSTEM_ROLE_KEYS = SYSTEM_ROLES.map((role) => role.key);
-
-/** The legacy account kind -> the role a first-time setup gives it. */
-export const LEGACY_KIND_ROLE_KEY: Partial<Record<RoleEnumData, string>> = {
-  LIBRARIAN: 'librarian',
-  ADMIN: 'super-admin',
-};
 
 export type RoleHeld = {
   capabilities: readonly CapabilityEnumData[];
@@ -112,12 +161,26 @@ export function resolveCapabilities(input: {
   return expandGrants(collected);
 }
 
-/** Capabilities of a set of system roles, school-wide. For tests and previews. */
-export function grantsForSystemRoles(
-  keys: readonly string[],
+/**
+ * What one system role gives, at the scope it is held. A scoped role (section
+ * head, class teacher) needs its GRADE:n or CLASS:id scope; every other role
+ * is school-wide. For tests and previews: the database holds the real roles.
+ */
+export function grantsForSystemRole(
+  key: string,
+  scope: CapabilityScopeData = 'SCHOOL',
 ): CapabilityGrantData[] {
-  const roles: RoleHeld[] = SYSTEM_ROLES.filter((role) =>
-    keys.includes(role.key),
-  ).map((role) => ({ capabilities: role.capabilities, scope: 'SCHOOL' }));
-  return resolveCapabilities({ roles, grants: [] });
+  const role = SYSTEM_ROLES.find((candidate) => candidate.key === key);
+  if (!role) throw new Error(`There is no system role "${key}".`);
+  if (role.scoped) {
+    if (!scope.startsWith(`${role.scoped}:`)) {
+      throw new Error(`The ${key} role needs a ${role.scoped}:... scope.`);
+    }
+  } else if (scope !== 'SCHOOL') {
+    throw new Error(`The ${key} role is school-wide.`);
+  }
+  return resolveCapabilities({
+    roles: [{ capabilities: role.capabilities, scope }],
+    grants: [],
+  });
 }
