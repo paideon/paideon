@@ -1,10 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { AccessController } from './access.controller';
+import { AccessService } from './access.service';
 import { CapabilityGuard } from './capability.guard';
-import { CapabilityService } from './capability.service';
 
 @Global()
 @Module({
-  providers: [CapabilityService, CapabilityGuard],
-  exports: [CapabilityService, CapabilityGuard],
+  controllers: [AccessController],
+  providers: [AccessService, CapabilityGuard],
+  exports: [AccessService, CapabilityGuard],
 })
 export class AccessModule {}

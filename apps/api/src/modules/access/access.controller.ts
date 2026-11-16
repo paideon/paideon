@@ -28,13 +28,13 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { AccessService } from './access.service';
-import { Requires } from './decorators/requires.decorator';
-import { CapabilityGuard } from './guards/capability.guard';
+import { CapabilityGuard } from './capability.guard';
+import { RequireCapability } from './require-capability.decorator';
 
 // Roles, who holds them, and extra grants. Everything here needs access.manage.
 @Controller('access')
 @UseGuards(JwtAuthGuard, CapabilityGuard)
-@Requires('access.manage')
+@RequireCapability('access.manage')
 export class AccessController {
   constructor(private readonly access: AccessService) {}
 
