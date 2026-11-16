@@ -20,12 +20,12 @@ function build(overrides: Partial<Fake> = {}) {
       findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
     },
-    memberGrant: {
+    capabilityGrant: {
       findMany: jest.fn().mockResolvedValue([]),
       upsert: jest.fn(),
     },
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'u2', role: 'STAFF' }),
+      findFirst: jest.fn().mockResolvedValue({ id: 'u2', kind: 'STAFF' }),
     },
     $transaction: jest.fn(),
     ...overrides,
@@ -41,7 +41,7 @@ function build(overrides: Partial<Fake> = {}) {
 const actor = {
   sub: 'u1',
   schoolId: 's1',
-  role: 'STAFF' as const,
+  kind: 'STAFF' as const,
   paideonId: 'P-1',
 };
 
@@ -57,7 +57,7 @@ describe('AccessService.capabilitiesFor', () => {
     prisma['accessRole']['findMany'].mockResolvedValue([
       { capabilities: caps('library.own.read') },
     ]);
-    prisma['memberGrant']['findMany'].mockResolvedValue([
+    prisma['capabilityGrant']['findMany'].mockResolvedValue([
       { capability: 'people.read', scope: 'GRADE:7', expiresAt: null },
     ]);
 

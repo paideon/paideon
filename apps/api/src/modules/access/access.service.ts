@@ -12,7 +12,6 @@ import {
   CAPABILITY_VALUES,
   CapabilityEnum,
   CapabilityScopeSchema,
-  LEGACY_KIND_ROLE_KEY,
   SYSTEM_ROLES,
   holdsCapability,
   resolveCapabilities,
@@ -31,7 +30,7 @@ import { AuditService } from '../audit/audit.service';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { PrismaService } from '../prisma/prisma.service';
 
-type Actor = Pick<JwtPayload, 'sub' | 'schoolId' | 'role' | 'paideonId'>;
+type Actor = Pick<JwtPayload, 'sub' | 'schoolId' | 'kind' | 'paideonId'>;
 type RequestContext = { ipAddress?: string; userAgent?: string };
 
 const SUPER_ADMIN_KEY = 'super-admin';
@@ -105,7 +104,7 @@ export class AccessService implements OnModuleInit {
       });
 
       if (!existing) {
-        const created = await this.prisma.accessRole.create({
+        await this.prisma.accessRole.create({
           data: {
             schoolId,
             key: definition.key,
@@ -122,40 +121,11 @@ export class AccessService implements OnModuleInit {
           },
           select: { id: true },
         });
-        await this.backfillLegacyKind(schoolId, definition.key, created.id);
       } else if (existing.locked) {
         await this.syncLockedRole(existing.id);
       }
     }
     this.cache.clear();
-  }
-
-  // People created before roles existed keep their access: librarians get the
-  // librarian role and admins the super admin role, once, when the role is
-  // first created.
-  private async backfillLegacyKind(
-    schoolId: string,
-    roleKey: string,
-    roleId: string,
-  ) {
-    for (const [kind, key] of Object.entries(LEGACY_KIND_ROLE_KEY)) {
-      if (key !== roleKey) continue;
-      const users = await this.prisma.user.findMany({
-        where: { schoolId, role: kind as never, deletedAt: null },
-        select: { id: true },
-      });
-      if (users.length === 0) continue;
-      await this.prisma.memberRole.createMany({
-        data: users.map((user) => ({
-          schoolId,
-          userId: user.id,
-          roleId,
-          scope: 'SCHOOL',
-          assignedBy: 'system',
-        })),
-        skipDuplicates: true,
-      });
-    }
   }
 
   private async syncLockedRole(roleId: string) {
@@ -172,7 +142,7 @@ export class AccessService implements OnModuleInit {
 
   /** Everything this person may do right now: roles, grants, and what those imply. */
   async capabilitiesFor(
-    user: Pick<JwtPayload, 'sub' | 'schoolId' | 'role'>,
+    user: Pick<JwtPayload, 'sub' | 'schoolId' | 'kind'>,
   ): Promise<CapabilityGrantData[]> {
     const key = `${user.schoolId}:${user.sub}`;
     const cached = this.cache.get(key);
@@ -188,10 +158,10 @@ export class AccessService implements OnModuleInit {
         },
       }),
       this.prisma.accessRole.findMany({
-        where: { schoolId: user.schoolId, defaultForKinds: { has: user.role } },
+        where: { schoolId: user.schoolId, defaultForKinds: { has: user.kind } },
         select: { capabilities: { select: { capability: true } } },
       }),
-      this.prisma.memberGrant.findMany({
+      this.prisma.capabilityGrant.findMany({
         where: {
           userId: user.sub,
           schoolId: user.schoolId,
@@ -268,14 +238,14 @@ export class AccessService implements OnModuleInit {
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.accessRole.findMany({
-        where: { schoolId, defaultForKinds: { has: user.role } },
+        where: { schoolId, defaultForKinds: { has: user.kind } },
         select: { id: true, key: true, name: true },
       }),
-      this.prisma.memberGrant.findMany({
+      this.prisma.capabilityGrant.findMany({
         where: { userId, schoolId },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { grantedAt: 'asc' },
       }),
-      this.capabilitiesFor({ sub: userId, schoolId, role: user.role }),
+      this.capabilitiesFor({ sub: userId, schoolId, kind: user.kind }),
     ]);
 
     return {
@@ -457,6 +427,7 @@ export class AccessService implements OnModuleInit {
   ): Promise<MemberAccessData> {
     await this.requireUser(actor.schoolId, userId);
     const role = await this.requireRole(actor.schoolId, dto.roleId);
+    this.assertScopeFits(role.key, dto.scope);
     await this.assertCanGive(actor, known(role.capabilities), dto.scope);
 
     const duplicate = await this.prisma.memberRole.findUnique({
@@ -570,7 +541,7 @@ export class AccessService implements OnModuleInit {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.memberGrant.upsert({
+      await tx.capabilityGrant.upsert({
         where: {
           userId_capability_scope: {
             userId,
@@ -612,7 +583,7 @@ export class AccessService implements OnModuleInit {
     grantId: string,
     context: RequestContext,
   ) {
-    const grant = await this.prisma.memberGrant.findFirst({
+    const grant = await this.prisma.capabilityGrant.findFirst({
       where: { id: grantId, userId, schoolId: actor.schoolId },
     });
     if (!grant) throw new NotFoundException('That grant was not found.');
@@ -623,7 +594,7 @@ export class AccessService implements OnModuleInit {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.memberGrant.delete({ where: { id: grantId } });
+      await tx.capabilityGrant.delete({ where: { id: grantId } });
       await this.audit.record(
         this.entry(
           actor,
@@ -661,7 +632,7 @@ export class AccessService implements OnModuleInit {
     return {
       schoolId: actor.schoolId,
       actorUserId: actor.sub,
-      actorRole: actor.role,
+      actorRole: actor.kind,
       actorPaideonId: actor.paideonId,
       action,
       entityType,
@@ -705,7 +676,7 @@ export class AccessService implements OnModuleInit {
   private async requireUser(schoolId: string, userId: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, schoolId, deletedAt: null },
-      select: { id: true, role: true },
+      select: { id: true, kind: true },
     });
     if (!user) throw new NotFoundException('That person was not found.');
     return user;
@@ -720,6 +691,26 @@ export class AccessService implements OnModuleInit {
       },
     });
     return count > 0;
+  }
+
+  /**
+   * A section head covers ONE grade and a class teacher ONE class; every other
+   * system role is school-wide. Roles the school made itself take any scope.
+   */
+  private assertScopeFits(roleKey: string, scope: string) {
+    const system = SYSTEM_ROLES.find((role) => role.key === roleKey);
+    if (!system) return;
+    if (system.scoped) {
+      if (!scope.startsWith(`${system.scoped}:`)) {
+        throw new ConflictException(
+          `The ${system.name} role needs a ${system.scoped.toLowerCase()} scope.`,
+        );
+      }
+    } else if (scope !== 'SCHOOL') {
+      throw new ConflictException(
+        `The ${system.name} role covers the whole school.`,
+      );
+    }
   }
 
   /**
