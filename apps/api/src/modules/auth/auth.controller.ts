@@ -28,7 +28,7 @@ import type {
   ResetPasswordData,
 } from '@paideon/contracts';
 import { ZodBody } from '../../common/pipes/zod-validation.pipe';
-import { CapabilityService } from '../access/capability.service';
+import { AccessService } from '../access/access.service';
 import { MediaUrlService } from '../storage/media-url.service';
 import { AuthService } from './auth.service';
 import { AccountSecurityService } from './account-security.service';
@@ -45,7 +45,7 @@ export class AuthController {
     private authService: AuthService,
     private activationLookup: ActivationLookupService,
     private accountSecurity: AccountSecurityService,
-    private capabilities: CapabilityService,
+    private access: AccessService,
     private media: MediaUrlService,
   ) {}
 
@@ -133,7 +133,7 @@ export class AuthController {
     const { profileImageId, ...me } = await this.authService.getCurrentUser(
       user.sub,
     );
-    const capabilities = await this.capabilities.grantsFor(me.id);
+    const capabilities = await this.access.capabilitiesFor(user);
     return {
       ...me,
       photoUrl: this.media.profilePhotoUrl(profileImageId, 'small'),

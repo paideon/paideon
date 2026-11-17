@@ -8,7 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
-import type { PersonKind } from '@paideon/database/generated/client/client';
 import type {
   CapabilityEnumData,
   ConfirmActivationData,
@@ -16,7 +15,7 @@ import type {
   LoginRequestData,
   ResetPasswordData,
 } from '@paideon/contracts';
-import { CapabilityService } from '../access/capability.service';
+import { AccessService } from '../access/access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtPayload } from './types/jwt-payload.type';
 
@@ -42,7 +41,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private config: ConfigService,
-    private capabilities: CapabilityService,
+    private access: AccessService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
@@ -437,7 +436,7 @@ export class AuthService {
 
     // Sign-ins that can change other people's records end sooner than a
     // student's phone does. The lifetime is set in seconds.
-    const lifetimeMs = await this.sessionLifetimeMs(payload.sub, payload.kind);
+    const lifetimeMs = await this.sessionLifetimeMs(payload);
     const rawRefreshToken = await this.jwt.signAsync(payload, {
       secret: this.config.get<string>('JWT_REFRESH_SECRET')!,
       expiresIn: Math.floor(lifetimeMs / 1000),
@@ -507,17 +506,16 @@ export class AuthService {
   // How long a sign-in lasts before the person must enter their password.
   // Decided by what the person may do, not by what kind of person they are.
   private async sessionLifetimeMs(
-    userId: string,
-    kind: PersonKind,
+    person: Pick<JwtPayload, 'sub' | 'schoolId' | 'kind'>,
   ): Promise<number> {
     const hour = 60 * 60 * 1000;
-    const grants = await this.capabilities.grantsFor(userId);
+    const grants = await this.access.capabilitiesFor(person);
     const held = new Set(grants.map((grant) => grant.capability));
     const changesRecords = SHORT_SESSION_CAPABILITIES.some((capability) =>
       held.has(capability),
     );
     if (changesRecords) return 8 * hour;
-    if (held.has('library.desk') || kind === 'STAFF') return 12 * hour;
+    if (held.has('library.desk') || person.kind === 'STAFF') return 12 * hour;
     return 30 * 24 * hour;
   }
 }
