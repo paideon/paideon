@@ -725,7 +725,13 @@ export class LibraryService {
         scope === 'current' ? { dueDate: 'asc' } : { checkoutDate: 'desc' },
       take: scope === 'history' ? 200 : undefined,
     });
-    return loans;
+    // Dates leave as ISO text, the shape the contract (and the JSON) has.
+    return loans.map((loan) => ({
+      ...loan,
+      checkoutDate: loan.checkoutDate.toISOString(),
+      dueDate: loan.dueDate.toISOString(),
+      returnDate: loan.returnDate?.toISOString() ?? null,
+    }));
   }
 
   async myFines(schoolId: string, userId: string) {
@@ -754,8 +760,8 @@ export class LibraryService {
       amountLKR: Number(fine.amountLKR),
       amountPaidLKR: Number(fine.amountPaidLKR),
       daysOverdue: fine.daysOverdue,
-      createdAt: fine.createdAt,
-      paidAt: fine.paidAt,
+      createdAt: fine.createdAt.toISOString(),
+      paidAt: fine.paidAt?.toISOString() ?? null,
       bookTitle: fine.loan.copy.book.title,
     }));
   }

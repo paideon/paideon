@@ -36,7 +36,8 @@ type CsvUpload = { buffer: Buffer; originalname: string };
 export class LibraryController {
   constructor(private readonly library: LibraryService) {}
 
-  // Browsing the catalogue is open to everyone who is signed in.
+  // Everyone holds the Reader role, which includes searching the catalogue.
+  @RequireCapability('library.catalog.read')
   @Get('books')
   listBooks(@CurrentUser() user: JwtPayload, @Query() query: BooksQueryDto) {
     return this.library.listBooks(user.schoolId, query);
@@ -157,9 +158,11 @@ export class LibraryController {
 }
 
 // A person's own library record: loans and fines. It only ever reads the
-// rows of the person in the access token, so everyone signed in may call it.
+// rows of the person in the access token; the Reader role (held by everyone)
+// is what lets them ask.
 @Controller('library/me')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, CapabilityGuard)
+@RequireCapability('library.own.read')
 export class MyLibraryController {
   constructor(private readonly library: LibraryService) {}
 
