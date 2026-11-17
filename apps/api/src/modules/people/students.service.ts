@@ -325,7 +325,7 @@ export class StudentsService {
       );
     }
     // The byte-order mark lets Excel open Sinhala and Tamil text correctly.
-    return `﻿${lines.join('\r\n')}\r\n`;
+    return `\uFEFF${lines.join('\r\n')}\r\n`;
   }
 
   // ───────────────────────── one student ─────────────────────────
