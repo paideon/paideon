@@ -15,6 +15,8 @@ module.exports = {
   transform: {
     '^.+\\.[tj]s$': ['@swc/jest', swcJestConfig],
   },
+  // NestJS 12 ships as ES modules; let SWC turn them into what Jest can run.
+  transformIgnorePatterns: ['^$'],
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
 };
