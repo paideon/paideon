@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { ROUTES } from '@/lib/routes';
 
 type MemberSummary = {
   id: string;
@@ -91,7 +92,7 @@ export default function MembersPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <Link className="underline" href="/library">
+      <Link className="underline" href={ROUTES.library}>
         Back to library
       </Link>
       <h1 className="text-2xl font-bold">Members and fines</h1>

@@ -3,6 +3,7 @@
 import { FormEvent, KeyboardEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { ROUTES } from '@/lib/routes';
 
 type CheckoutResult = { message: string };
 
@@ -54,7 +55,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-5 p-6">
-      <Link className="underline" href="/library">
+      <Link className="underline" href={ROUTES.library}>
         Back to library
       </Link>
       <h1 className="text-2xl font-bold">Check out a book</h1>

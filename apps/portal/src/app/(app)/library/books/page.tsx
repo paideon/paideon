@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { ROUTES } from '@/lib/routes';
 
 type Copy = { id: string; code: string; status: string };
 type Book = {
@@ -113,7 +114,7 @@ export default function LibrarianBooksPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <Link className="underline" href="/library">
+      <Link className="underline" href={ROUTES.library}>
         Back to library
       </Link>
       <h1 className="text-2xl font-bold">Books</h1>

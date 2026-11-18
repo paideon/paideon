@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { ROUTES } from '@/lib/routes';
 
 type OverdueLoan = {
   id: string;
@@ -29,7 +30,7 @@ export default function OverduePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <Link className="underline" href="/library">
+      <Link className="underline" href={ROUTES.library}>
         Back to library
       </Link>
       <h1 className="text-2xl font-bold">Overdue books</h1>
