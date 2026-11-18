@@ -1,16 +1,15 @@
 import type { CapabilityEnumData, CurrentUserData } from '@paideon/contracts';
 import type { IconName, SidebarGroup } from '@paideon/ui';
 
-import { can } from './capabilities';
+import { can, canAny } from './capabilities';
 import { ROUTES } from './routes';
 
 // The sidebar and the Home tiles come from this one table, so a person with
 // several capabilities sees all their areas. Add a row when a page is built.
-// Rows without `needs` are for everyone who is signed in.
+// Rows without `needs` or `needsAny` are for everyone who is signed in.
 //
-// Groups follow 00-FOUNDATIONS.md section 3: Home, People, School, Data entry,
-// Stats, Library, Settings, Help. Only groups that have a built page appear
-// below; a group is shown only when it has at least one item the person may use.
+// Only groups that have a built page appear below; a group is shown only when
+// it has at least one item the person may use.
 
 type NavEntry = {
   id: string;
@@ -18,9 +17,14 @@ type NavEntry = {
   label: string;
   href: string;
   icon: IconName;
+  /** Needs this capability. */
   needs?: CapabilityEnumData;
+  /** Needs at least one of these. */
+  needsAny?: readonly CapabilityEnumData[];
   /** Show as a card on /home too. */
   tile?: string;
+  /** Show as a tool card on the Library page (the desk layer). */
+  deskTile?: string;
 };
 
 export const NAV_GROUPS: { id: string; label: string }[] = [
@@ -29,6 +33,17 @@ export const NAV_GROUPS: { id: string; label: string }[] = [
   { id: 'library', label: 'Library' },
   { id: 'account', label: 'My account' },
   { id: 'help', label: 'Help' },
+];
+
+/** Anyone holding one of these has something to see on the Library page. */
+export const LIBRARY_CAPABILITIES: readonly CapabilityEnumData[] = [
+  'library.catalog.read',
+  'library.own.read',
+  'library.desk',
+  'library.manage',
+  'library.members.read',
+  'library.fines',
+  'library.reports',
 ];
 
 const NAV_ENTRIES: NavEntry[] = [
@@ -51,69 +66,66 @@ const NAV_ENTRIES: NavEntry[] = [
     needs: 'people.read',
   },
   {
-    id: 'books',
+    id: 'library',
     group: 'library',
-    label: 'Search books',
-    href: ROUTES.books,
-    icon: 'search',
-    tile: 'Find a book and see if it is available.',
+    label: 'Library',
+    href: ROUTES.library,
+    icon: 'book-open',
+    needsAny: LIBRARY_CAPABILITIES,
+    tile: 'Your borrowed books, due dates and fines, and the catalog.',
   },
   {
-    id: 'desk',
+    id: 'catalog',
     group: 'library',
-    label: 'Library desk',
-    href: ROUTES.libraryDesk,
-    icon: 'book-open',
-    needs: 'library.desk',
-    tile: 'Checkout, return, members and overdue books.',
+    label: 'Search books',
+    href: ROUTES.libraryCatalog,
+    icon: 'search',
+    needs: 'library.catalog.read',
   },
   {
     id: 'checkout',
     group: 'library',
     label: 'Checkout',
-    href: '/librarian/checkout',
+    href: ROUTES.libraryCheckout,
     icon: 'arrow-right',
     needs: 'library.desk',
+    deskTile: 'Lend books to a member.',
   },
   {
     id: 'return',
     group: 'library',
     label: 'Return',
-    href: '/librarian/return',
+    href: ROUTES.libraryReturn,
     icon: 'arrow-left',
     needs: 'library.desk',
+    deskTile: 'Take books back and see any fine.',
   },
   {
     id: 'manage-books',
     group: 'library',
     label: 'Books',
-    href: '/librarian/books',
+    href: ROUTES.libraryBooks,
     icon: 'archive',
     needs: 'library.manage',
+    deskTile: 'Add and edit books and copies.',
   },
   {
     id: 'members',
     group: 'library',
     label: 'Members and fines',
-    href: '/librarian/members',
+    href: ROUTES.libraryMembers,
     icon: 'users',
     needs: 'library.members.read',
+    deskTile: "Anyone's loans, history and fines.",
   },
   {
     id: 'overdue',
     group: 'library',
     label: 'Overdue',
-    href: '/librarian/overdue',
+    href: ROUTES.libraryOverdue,
     icon: 'clock',
     needs: 'library.reports',
-  },
-  {
-    id: 'my-library',
-    group: 'account',
-    label: 'My library',
-    href: ROUTES.accountLibrary,
-    icon: 'book-open',
-    tile: 'Books you have borrowed, fines and your history.',
+    deskTile: 'Books that are late.',
   },
   {
     id: 'badge',
@@ -150,12 +162,16 @@ export type HomeTile = { label: string; description: string; href: string };
 
 export type Navigation = { groups: SidebarGroup[]; tiles: HomeTile[] };
 
-export function navFor(
-  user: Pick<CurrentUserData, 'capabilities'>,
-): Navigation {
-  const allowed = NAV_ENTRIES.filter(
-    (entry) => entry.needs === undefined || can(user, entry.needs),
-  );
+type Person = Pick<CurrentUserData, 'capabilities'>;
+
+function allowedFor(user: Person, entry: NavEntry): boolean {
+  if (entry.needs !== undefined) return can(user, entry.needs);
+  if (entry.needsAny !== undefined) return canAny(user, entry.needsAny);
+  return true;
+}
+
+export function navFor(user: Person): Navigation {
+  const allowed = NAV_ENTRIES.filter((entry) => allowedFor(user, entry));
 
   const groups: SidebarGroup[] = NAV_GROUPS.map((group) => ({
     id: group.id,
@@ -174,4 +190,15 @@ export function navFor(
     }));
 
   return { groups, tiles };
+}
+
+/** The librarian's tool cards on the Library page: only what they may use. */
+export function staffLibraryTiles(user: Person): HomeTile[] {
+  return NAV_ENTRIES.filter(
+    (entry) => entry.deskTile !== undefined && allowedFor(user, entry),
+  ).map((entry) => ({
+    label: entry.label,
+    description: entry.deskTile as string,
+    href: entry.href,
+  }));
 }

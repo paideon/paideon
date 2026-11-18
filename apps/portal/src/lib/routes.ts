@@ -10,12 +10,16 @@ export const ROUTES = {
   maintenance: '/maintenance',
   forbidden: '/403',
   home: '/home',
-  books: '/books',
   account: '/account',
   accountBadge: '/account/badge',
-  accountLibrary: '/account/library',
   accountSecurity: '/account/security',
-  libraryDesk: '/librarian',
+  library: '/library',
+  libraryCatalog: '/library/catalog',
+  libraryCheckout: '/library/checkout',
+  libraryReturn: '/library/return',
+  libraryBooks: '/library/books',
+  libraryMembers: '/library/members',
+  libraryOverdue: '/library/overdue',
   people: '/people',
   students: '/people/students',
   studentNew: '/people/students/new',
@@ -51,16 +55,24 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
+// True when the text holds a control character (code 0 to 31).
+function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) <= 0x1f) return true;
+  }
+  return false;
+}
+
 /**
  * Where to go after signing in. `next` comes from the URL, so it is untrusted:
- * only a path on this site is accepted ("/books"), never "https://evil.test"
+ * only a path on this site is accepted ("/library"), never "https://evil.test"
  * or "//evil.test". Anything else falls back to /home.
  */
 export function safeNext(next: string | null | undefined): string {
   if (!next) return ROUTES.home;
   if (!next.startsWith('/')) return ROUTES.home;
   if (next.startsWith('//') || next.startsWith('/\\')) return ROUTES.home;
-  if (/[\u0000-\u001f]/.test(next)) return ROUTES.home;
+  if (hasControlCharacter(next)) return ROUTES.home;
   // Never bounce back into the sign-in pages.
   if (isPublicPath(next.split(/[?#]/)[0] ?? '')) return ROUTES.home;
   return next;
