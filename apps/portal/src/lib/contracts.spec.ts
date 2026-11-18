@@ -13,7 +13,9 @@ import {
   type LoanSummaryData,
   PASSWORD_RULES,
   ResetPasswordSchema,
-  grantsForPreset,
+  grantsForSystemRole,
+  resolveCapabilities,
+  SYSTEM_ROLES,
   CAPABILITY_VALUES,
 } from '@paideon/contracts';
 
@@ -45,32 +47,68 @@ describe('PASSWORD_RULES', () => {
 });
 
 describe('capabilities', () => {
-  it('gives the admin preset every capability, school-wide', () => {
-    const grants = grantsForPreset('ADMIN');
+  it('gives the super admin every capability, school-wide', () => {
+    const grants = grantsForSystemRole('super-admin');
     expect(grants.map((g) => g.capability)).toEqual([...CAPABILITY_VALUES]);
     expect(grants.every((g) => g.scope === 'SCHOOL')).toBe(true);
   });
 
-  it('gives the librarian preset only library capabilities', () => {
-    const names = grantsForPreset('LIBRARIAN').map((g) => g.capability);
+  it('gives the librarian role only library capabilities', () => {
+    const names = grantsForSystemRole('librarian').map((g) => g.capability);
     expect(names.length).toBeGreaterThan(0);
     expect(names.every((n) => n.startsWith('library.'))).toBe(true);
   });
 
   it('scopes the section head to one grade and the class teacher to one class', () => {
-    expect(grantsForPreset('SECTION_HEAD', 'GRADE:7')).toEqual([
+    expect(grantsForSystemRole('section-head', 'GRADE:7')).toEqual([
       { capability: 'people.read', scope: 'GRADE:7' },
       { capability: 'stats.view', scope: 'GRADE:7' },
     ]);
-    expect(grantsForPreset('CLASS_TEACHER', 'CLASS:abc')).toEqual([
+    expect(grantsForSystemRole('class-teacher', 'CLASS:abc')).toEqual([
       { capability: 'people.read', scope: 'CLASS:abc' },
     ]);
   });
 
-  it('refuses a scoped preset without its scope, and a school preset with one', () => {
-    expect(() => grantsForPreset('SECTION_HEAD')).toThrow();
-    expect(() => grantsForPreset('CLASS_TEACHER', 'GRADE:7')).toThrow();
-    expect(() => grantsForPreset('LIBRARIAN', 'GRADE:7')).toThrow();
+  it('refuses a scoped role without its scope, and a school role with one', () => {
+    expect(() => grantsForSystemRole('section-head')).toThrow();
+    expect(() => grantsForSystemRole('class-teacher', 'GRADE:7')).toThrow();
+    expect(() => grantsForSystemRole('librarian', 'GRADE:7')).toThrow();
+    expect(() => grantsForSystemRole('no-such-role')).toThrow();
+  });
+
+  it('makes the Reader role the one every kind of person holds', () => {
+    const reader = SYSTEM_ROLES.find((role) => role.key === 'reader');
+    expect(reader?.defaultForKinds).toEqual(['STUDENT', 'TEACHER', 'STAFF']);
+    expect(
+      SYSTEM_ROLES.filter((role) => role.key !== 'reader').every(
+        (role) => role.defaultForKinds.length === 0,
+      ),
+    ).toBe(true);
+  });
+
+  it('adds roles and direct grants, adds what they imply, and drops expired grants', () => {
+    const now = new Date('2030-01-01T00:00:00Z');
+    const held = resolveCapabilities({
+      roles: [{ capabilities: ['library.desk'], scope: 'SCHOOL' }],
+      grants: [
+        { capability: 'people.read', scope: 'GRADE:7', expiresAt: null },
+        {
+          capability: 'audit.view',
+          scope: 'SCHOOL',
+          expiresAt: new Date('2029-12-31T00:00:00Z'),
+        },
+      ],
+      now,
+    }).map((g) => `${g.capability}@${g.scope}`);
+    expect(held).toEqual(
+      expect.arrayContaining([
+        'library.desk@SCHOOL',
+        'library.catalog.read@SCHOOL',
+        'library.members.read@SCHOOL',
+        'people.read@GRADE:7',
+      ]),
+    );
+    expect(held).not.toContain('audit.view@SCHOOL');
   });
 
   it('accepts school, grade and class scopes only', () => {

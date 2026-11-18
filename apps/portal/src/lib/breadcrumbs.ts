@@ -6,8 +6,9 @@ export type Crumb = { label: string; href?: string };
 // token) is skipped rather than shown raw.
 const LABELS: Record<string, string> = {
   home: 'Home',
-  books: 'Search books',
-  librarian: 'Library desk',
+  library: 'Library',
+  catalog: 'Search books',
+  books: 'Books',
   checkout: 'Checkout',
   return: 'Return',
   members: 'Members and fines',
@@ -22,11 +23,8 @@ const LABELS: Record<string, string> = {
   '403': 'No access',
 };
 
-// "/librarian/books" is "Books" in the sidebar, but "books" alone is the
-// student search, so the label depends on the whole path.
+// A few pages are named by the whole path rather than their last segment.
 const PATH_LABELS: Record<string, string> = {
-  '/librarian/books': 'Books',
-  '/account/library': 'My library',
   '/people/students/new': 'Add student',
   '/people/students/badges': 'Print badges',
 };
