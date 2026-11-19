@@ -28,7 +28,7 @@ export default function HomePage() {
         />
         <HomeTiles tiles={tiles} />
         {atTheDesk && <LibraryDeskStats />}
-        <DueSoonList />
+        {can(user, 'library.own.read') && <DueSoonList />}
       </div>
       <aside aria-label="Your ID badge">
         <HomeBadge />
