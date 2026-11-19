@@ -194,7 +194,6 @@ export function PhotoCapture({
           />
         ) : shownUrl ? (
           // Signed photo links and blob: previews are not routed through next/image.
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={shownUrl}
             alt={alt}

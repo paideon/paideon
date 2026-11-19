@@ -56,7 +56,6 @@ export function useApiResource<T>(
       active = false;
     };
     // `schema` is a module-level constant at every call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, tick]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);

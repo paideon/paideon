@@ -51,7 +51,6 @@ export function ChangeStatusDialog({
       setBusy(false);
     }
     // `choices` follows `currentStatus`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, currentStatus]);
 
   async function submit() {

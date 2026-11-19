@@ -95,7 +95,6 @@ export function StudentsTable() {
     }, 300);
     return () => clearTimeout(timer);
     // `change` and `query` are rebuilt every render; the timer only needs the text.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   const [selected, setSelected] = useState<Set<string | number>>(new Set());

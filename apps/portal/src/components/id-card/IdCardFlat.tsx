@@ -104,7 +104,7 @@ export function IdCardFlat({ details, photoUrl, width = '85.6mm' }: Props) {
         }}
       >
         {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a card photo, fixed box
+          // A plain <img>: a card photo in a fixed box.
           <img
             src={photoUrl}
             alt=""
