@@ -9,3 +9,5 @@ test-output
 pnpm-lock.yaml
 packages/database/generated
 packages/database/prisma/migrations
+
+*.prisma
