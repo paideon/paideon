@@ -29,7 +29,8 @@
     "next": "~16.4.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "three": "^0.186.1"
+    "three": "^0.186.1",
+    "zod": "^3.25.0"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.4.0",

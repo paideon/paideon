@@ -201,6 +201,9 @@ importers:
       three:
         specifier: ^0.186.1
         version: 0.186.1
+      zod:
+        specifier: ^3.25.0
+        version: 3.25.76
     devDependencies:
       '@next/eslint-plugin-next':
         specifier: ^16.4.0
