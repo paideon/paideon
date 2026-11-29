@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   AppShell,
+  BrandMark,
   Breadcrumb,
   Container,
   ErrorState,
   LoadingScreen,
-  SchoolLogo,
   Sidebar,
   Text,
   ThemeToggle,
@@ -78,7 +78,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             brand={
               <>
                 <div className="w-size-10">
-                  <SchoolLogo variant="crest-only" />
+                  <BrandMark />
                 </div>
                 <span className="font-display text-h5">Paideon</span>
               </>

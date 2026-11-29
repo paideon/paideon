@@ -3,7 +3,7 @@
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
-import { SchoolLogo } from '../icons/brand/SchoolLogo';
+import { BrandMark } from '../icons/brand/BrandMark';
 
 export interface LoadingScreenProps {
   /** Control visibility externally — fade out when content is ready */
@@ -62,9 +62,9 @@ export function LoadingScreen({
               }}
             />
 
-            {/* Crest with shine overlay */}
+            {/* Brand mark with shine overlay */}
             <div className="relative">
-              <SchoolLogo variant="crest-only" size="lg" />
+              <BrandMark size="lg" />
 
               {/* Shine sweep */}
               {!shouldReduceMotion && (

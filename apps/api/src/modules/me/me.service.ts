@@ -58,7 +58,6 @@ export class MeService {
             homeAddress: addressSelect,
           },
         },
-        parentProfile: { select: { homeAddress: addressSelect } },
       },
     });
     if (!user) throw new NotFoundException('Account not found.');
@@ -70,14 +69,12 @@ export class MeService {
     const student = user.studentProfile;
     const teacher = user.teacherProfile;
     const staff = user.staffProfile;
-    const parent = user.parentProfile;
 
-    const hasProfile = Boolean(student || teacher || staff || parent);
+    const hasProfile = Boolean(student || teacher || staff);
     const homeAddress =
       student?.homeAddress ??
       teacher?.homeAddress ??
       staff?.homeAddress ??
-      parent?.homeAddress ??
       null;
 
     return {
@@ -170,12 +167,8 @@ export class MeService {
         where: { userId },
         select: { id: true, homeAddressId: true },
       }),
-      tx.parentProfile.findUnique({
-        where: { userId },
-        select: { id: true, homeAddressId: true },
-      }),
     ]);
-    const kinds = ['student', 'teacher', 'staff', 'parent'] as const;
+    const kinds = ['student', 'teacher', 'staff'] as const;
     const index = profiles.findIndex((profile) => profile !== null);
     const profile = profiles[index];
     if (!profile) return;
@@ -195,7 +188,6 @@ export class MeService {
     if (kind === 'student') await tx.studentProfile.update({ where, data });
     else if (kind === 'teacher')
       await tx.teacherProfile.update({ where, data });
-    else if (kind === 'staff') await tx.staffProfile.update({ where, data });
-    else await tx.parentProfile.update({ where, data });
+    else await tx.staffProfile.update({ where, data });
   }
 }

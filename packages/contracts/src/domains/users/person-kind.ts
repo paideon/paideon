@@ -8,12 +8,7 @@
 
 import { z } from 'zod';
 
-export const PERSON_KIND_VALUES = [
-  'STUDENT',
-  'TEACHER',
-  'PARENT',
-  'STAFF',
-] as const;
+export const PERSON_KIND_VALUES = ['STUDENT', 'TEACHER', 'STAFF'] as const;
 
 export const PersonKindEnum = z.enum(PERSON_KIND_VALUES);
 

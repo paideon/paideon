@@ -2,7 +2,7 @@
 // Paideon — schema.prisma
 // Version: 5.0
 // Database: PostgreSQL 16
-// Tables: 32  (pruned from 107: kept what the code uses + people-data candidates)
+// Tables: 25  (only what the code uses; add tables when their module is built)
 // =============================================================================
 
 generator client {
@@ -24,7 +24,6 @@ datasource db {
 enum PersonKind {
   STUDENT
   TEACHER
-  PARENT
   STAFF
 }
 
@@ -75,14 +74,6 @@ enum LanguageProficiency {
   POOR
 }
 
-enum Relationship {
-  FATHER
-  MOTHER
-  GUARDIAN
-  GRANDPARENT
-  SIBLING
-  OTHER
-}
 
 enum SchoolType {
   NATIONAL
@@ -91,17 +82,6 @@ enum SchoolType {
   INTERNATIONAL
 }
 
-enum QualificationType {
-  OL
-  AL
-  DEGREE
-  MASTERS
-  PHD
-  DIPLOMA
-  PROFESSIONAL
-  NCOE
-  OTHER
-}
 
 enum MediaPurpose {
   PROFILE_IMAGE
@@ -216,26 +196,20 @@ model School {
 
   // Layer 4
   teacherProfiles TeacherProfile[]
-  teacherSubjects TeacherSubject[]
 
   // Layer 5
-  parentProfiles ParentProfile[]
 
   // Layer 6
   staffProfiles StaffProfile[]
 
   // Layer 7
-  parentStudentLinks ParentStudentLink[]
   emergencyContacts  EmergencyContact[]
 
   // Layer 11
   media Media[]
 
   // Layer 13
-  subjects         Subject[]
-  streams          Stream[]
   classes          Class[]
-  classTeachers    ClassTeacher[]
   classEnrollments ClassEnrollment[]
 
   // Layer 18
@@ -246,8 +220,6 @@ model School {
   libraryConfig      LibraryConfig?
 
   // Layer 29
-  qualification   Qualification[]
-  serviceRecord   ServiceRecord[]
 
   // People
   capabilityGrants     CapabilityGrant[]
@@ -292,7 +264,6 @@ model AcademicYear {
 
   classes              Class[]
   classEnrollments     ClassEnrollment[]
-  teacherSubjects      TeacherSubject[]
 
   @@unique([schoolId, year])
 }
@@ -332,8 +303,6 @@ model Address {
   schools            School[]
   studentProfiles    StudentProfile[]
   teacherProfiles    TeacherProfile[]
-  parentProfilesHome ParentProfile[]    @relation("ParentHomeAddress")
-  parentProfilesWork ParentProfile[]    @relation("ParentWorkAddress")
   staffProfiles      StaffProfile[]
   emergencyContacts  EmergencyContact[]
 }
@@ -374,7 +343,6 @@ model User {
   // Profiles (at most one per kind)
   studentProfile StudentProfile?
   teacherProfile TeacherProfile?
-  parentProfile  ParentProfile?
   staffProfile   StaffProfile?
 
   // What this person may do (see CapabilityGrant)
@@ -385,19 +353,13 @@ model User {
   refreshTokens           RefreshToken[]
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
-  totpBackupCodes         TotpBackupCode[]
 
   // Family
-  parentLinks       ParentStudentLink[] @relation("ParentLinks")
-  studentLinks      ParentStudentLink[] @relation("StudentLinks")
   emergencyContacts EmergencyContact[]
 
   // Layer 4 — teacher data (FK to User.id)
-  qualifications  Qualification[]
-  teacherSubjects TeacherSubject[]
 
   // Academic
-  classTeacherAssignments ClassTeacher[]
   classEnrollments        ClassEnrollment[]
 
   // Library
@@ -406,7 +368,6 @@ model User {
 
   // Media
   mediaUploaded           Media[]                   @relation("MediaUploadedBy")
-  ServiceRecord           ServiceRecord[]
 
   @@unique([email, schoolId])
   @@index([schoolId, kind, status])
@@ -442,7 +403,6 @@ model StudentProfile {
   homeAddressId           String?
   currentGrade            Int
   currentSection          String?
-  streamId                String?
   admissionDate           DateTime
   gradeAtAdmission        Int
   previousSchool          String?
@@ -461,7 +421,6 @@ model StudentProfile {
   user        User     @relation(fields: [userId], references: [id])
   school      School   @relation(fields: [schoolId], references: [id])
   homeAddress Address? @relation(fields: [homeAddressId], references: [id])
-  stream      Stream?  @relation(fields: [streamId], references: [id])
 
   @@unique([admissionNumber, schoolId])
 }
@@ -563,98 +522,6 @@ model TeacherProfile {
   @@unique([employeeId, schoolId])
 }
 
-model Qualification {
-  id                 String            @id @default(cuid())
-  teacherUserId      String
-  schoolId           String
-  type               QualificationType
-  title              String
-  fieldOfStudy       String?
-  institution        String
-  country            String            @default("LK")
-  yearCompleted      Int?
-  grade              String?
-  olIndexNumber      String?
-  alIndexNumber      String?
-  certificateMediaId String?
-  createdAt          DateTime          @default(now())
-
-  teacher          User   @relation(fields: [teacherUserId], references: [id])
-  school           School @relation(fields: [schoolId], references: [id])
-  certificateMedia Media? @relation(fields: [certificateMediaId], references: [id])
-}
-
-model ServiceRecord {
-  id               String    @id @default(cuid())
-  teacherUserId    String
-  schoolId         String
-  institutionName  String
-  institutionType  String?
-  district         String?
-  province         String?
-  postHeld         String
-  department       String?
-  dateArrived      DateTime
-  dateDeparted     DateTime?
-  transferType     String?
-  transferReason   String?
-  isCurrentPosting Boolean   @default(false)
-  createdAt        DateTime  @default(now())
-
-  teacher User   @relation(fields: [teacherUserId], references: [id])
-  school  School @relation(fields: [schoolId], references: [id])
-}
-
-model TeacherSubject {
-  id                 String   @id @default(cuid())
-  teacherUserId      String
-  schoolId           String
-  subjectId          String
-  academicYearId     String
-  gradeLevel         String?
-  isAppointedSubject Boolean  @default(true)
-  createdAt          DateTime @default(now())
-
-  teacher      User         @relation(fields: [teacherUserId], references: [id])
-  school       School       @relation(fields: [schoolId], references: [id])
-  subject      Subject      @relation(fields: [subjectId], references: [id])
-  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
-
-  @@unique([teacherUserId, subjectId, academicYearId, gradeLevel])
-}
-
-// =============================================================================
-// LAYER 5 — PARENT DOMAIN
-// migration-02-profiles
-// =============================================================================
-
-model ParentProfile {
-  id                       String    @id @default(cuid())
-  userId                   String    @unique
-  schoolId                 String
-  dateOfBirth              DateTime?
-  gender                   Gender?
-  nicNumber                String?
-  passportNumber           String?
-  religion                 String?
-  occupation               String?
-  employer                 String?
-  workPhone                String?
-  workAddressId            String?
-  homeAddressId            String?
-  monthlyIncomeLKR         Int?
-  educationLevel           String?
-  isInElectoralRegister    Boolean   @default(false)
-  electoralDistrict        String?
-  electoralPollingDivision String?
-  createdAt                DateTime  @default(now())
-  updatedAt                DateTime  @updatedAt
-
-  user        User     @relation(fields: [userId], references: [id])
-  school      School   @relation(fields: [schoolId], references: [id])
-  workAddress Address? @relation("ParentWorkAddress", fields: [workAddressId], references: [id])
-  homeAddress Address? @relation("ParentHomeAddress", fields: [homeAddressId], references: [id])
-}
 
 // =============================================================================
 // LAYER 6 — NON-ACADEMIC STAFF DOMAIN
@@ -697,22 +564,6 @@ model StaffProfile {
 // migration-02-profiles
 // =============================================================================
 
-model ParentStudentLink {
-  id                    String       @id @default(cuid())
-  schoolId              String
-  parentUserId          String
-  studentUserId         String
-  relationship          Relationship
-  isPrimary             Boolean      @default(false)
-  qualityOfRelationship String?
-  createdAt             DateTime     @default(now())
-
-  school  School @relation(fields: [schoolId], references: [id])
-  parent  User   @relation("ParentLinks", fields: [parentUserId], references: [id])
-  student User   @relation("StudentLinks", fields: [studentUserId], references: [id])
-
-  @@unique([parentUserId, studentUserId])
-}
 
 model EmergencyContact {
   id             String   @id @default(cuid())
@@ -731,17 +582,6 @@ model EmergencyContact {
   address Address? @relation(fields: [addressId], references: [id])
 }
 
-// =============================================================================
-// LAYER 8 — HEALTH & WELLBEING
-// migration-02-profiles
-// RESTRICTED: Only roles with HEALTH_DATA permission can read these tables.
-// =============================================================================
-
-// =============================================================================
-// LAYER 9 — BEHAVIORAL & COUNSELING
-// migration-02-profiles
-// RESTRICTED: Only counselors and admins.
-// =============================================================================
 
 // =============================================================================
 // LAYER 10 — SECURITY
@@ -789,17 +629,6 @@ model EmailVerificationToken {
   user User @relation(fields: [userId], references: [id])
 }
 
-model TotpBackupCode {
-  id        String    @id @default(cuid())
-  userId    String
-  codeHash  String
-  udesAt    DateTime?
-  createdAt DateTime? @default(now())
-
-  user User @relation(fields: [userId], references: [id])
-
-  @@index([userId])
-}
 
 // No schoolId — system-level, not per-tenant.
 model LoginAttempt {
@@ -868,17 +697,12 @@ model Media {
   // Reverse relations
   schoolLogos           School[]               @relation("SchoolLogo")
   userProfileImages     User[]                 @relation("UserProfileImage")
-  qualificationCerts    Qualification[]
   bookCovers            Book[]                 @relation("BookCover")
   bookThumbnails        Book[]                 @relation("BookThumbnail")
 
   @@index([schoolId, purpose])
 }
 
-// =============================================================================
-// LAYER 12 — SCHOOL INFRASTRUCTURE
-// migration-04-infrastructure-academic
-// =============================================================================
 
 // =============================================================================
 // LAYER 13 — ACADEMIC STRUCTURE
@@ -886,42 +710,6 @@ model Media {
 // Raw SQL: chk_class_grade
 // =============================================================================
 
-model Subject {
-  id          String               @id @default(cuid())
-  schoolId    String
-  name        String
-  nameSinhala String?
-  nameTamil   String?
-  code        String?
-  category    String
-  medium      MediumOfInstruction?
-  gradeRange  String?
-  isActive    Boolean              @default(true)
-  createdAt   DateTime             @default(now())
-
-  school School @relation(fields: [schoolId], references: [id])
-
-  teacherSubjects TeacherSubject[]
-
-  @@unique([schoolId, name, gradeRange])
-}
-
-model Stream {
-  id          String   @id @default(cuid())
-  schoolId    String
-  name        String
-  nameSinhala String?
-  code        String?
-  description String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-
-  school          School           @relation(fields: [schoolId], references: [id])
-  studentProfiles StudentProfile[]
-  classes         Class[]
-
-  @@unique([schoolId, name])
-}
 
 model Class {
   id             String   @id @default(cuid())
@@ -929,35 +717,18 @@ model Class {
   academicYearId String
   grade          Int
   section        String
-  streamId       String?
   capacity       Int?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   school       School       @relation(fields: [schoolId], references: [id])
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
-  stream       Stream?      @relation(fields: [streamId], references: [id])
 
-  classTeachers    ClassTeacher[]
   classEnrollments ClassEnrollment[]
 
   @@unique([schoolId, academicYearId, grade, section])
 }
 
-model ClassTeacher {
-  id            String   @id @default(cuid())
-  classId       String
-  teacherUserId String
-  schoolId      String
-  role          String
-  assignedAt    DateTime @default(now())
-
-  class   Class  @relation(fields: [classId], references: [id])
-  teacher User   @relation(fields: [teacherUserId], references: [id])
-  school  School @relation(fields: [schoolId], references: [id])
-
-  @@unique([classId, teacherUserId, role])
-}
 
 model ClassEnrollment {
   id             String   @id @default(cuid())
@@ -977,30 +748,9 @@ model ClassEnrollment {
   @@unique([studentUserId, academicYearId])
 }
 
-// =============================================================================
-// LAYER 14 — TIMETABLE
-// migration-04-infrastructure-academic
-// =============================================================================
 
 // =============================================================================
-// LAYER 15 — ATTENDANCE
-// migration-05-attendance-exams
-// Raw SQL: chk_attendance_pct
-// =============================================================================
-
-// =============================================================================
-// LAYER 16 — EXAMINATIONS & RESULTS
-// migration-05-attendance-exams
-// Raw SQL: chk_exam_marks
-// =============================================================================
-
-// =============================================================================
-// LAYER 17 — LMS
-// migration-06-lms-library
-// =============================================================================
-
-// =============================================================================
-// LAYER 18 — LIBRARY (NEXUS)
+// LAYER 18 — LIBRARY
 // migration-06-lms-library
 // Raw SQL: chk_review_rating, chk_request_priority, chk_fine_amounts,
 //          chk_suggestion_score, reservation_unique_active
@@ -1162,71 +912,4 @@ model LibraryConfig {
   school School @relation(fields: [schoolId], references: [id])
 }
 
-// =============================================================================
-// LAYER 19 — DIGITAL VAULT
-// migration-07-vault
-// Raw SQL: chk_vault_grade, vault_shelf_one_default
-// Script:  backfill default shelves for existing users after migration-07 runs
-// =============================================================================
 
-// =============================================================================
-// LAYER 20 — CLUBS & ACTIVITIES
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 21 — EVENTS
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 22 — DISCIPLINARY
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 23 — AWARDS & ACHIEVEMENTS
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 24 — TRANSPORT
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 25 — FEE MANAGEMENT
-// migration-08-school-life
-// =============================================================================
-
-// =============================================================================
-// LAYER 26 — INTERNAL MESSAGING
-// migration-08-school-life
-// Note: type=ANNOUNCEMENT = interactive admin broadcast (users can reply).
-// Distinct from the library Announcement table (read-only notice board).
-// =============================================================================
-
-// =============================================================================
-// LAYER 27 — ENGAGEMENT & GAMIFICATION
-// migration-09-engagement-analytics
-// Raw SQL: chk_badge_tier
-// Badge.criteria JSON shapes:
-//   { "type": "streak",     "threshold": 30  }
-//   { "type": "books_read", "threshold": 10  }
-//   { "type": "genres",     "threshold": 5   }
-//   { "type": "reviews",    "threshold": 10  }
-//   { "type": "downloads",  "threshold": 50  }
-//   { "type": "read_mins",  "threshold": 600 }
-//   { "type": "manual"                       }
-// type:manual = awarded by librarian/admin only. Evaluation job skips these.
-// =============================================================================
-
-// =============================================================================
-// LAYER 28 — NOTIFICATIONS
-// migration-09-engagement-analytics
-// =============================================================================
-
-// =============================================================================
-// LAYER 29 — ANALYTICS & CONFIGURATION
-// migration-09-engagement-analytics
-// =============================================================================

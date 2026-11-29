@@ -1,6 +1,5 @@
 export * from './atoms';
 export * from './cards';
-export * from './dev';
 export * from './forms';
 export * from './icons';
 export * from './layout';
@@ -9,6 +8,5 @@ export * from './navigation';
 export * from './notifications';
 export * from './overlays';
 export * from './page-states';
-export * from './sections';
 export * from './typography';
 export * from './visualization';

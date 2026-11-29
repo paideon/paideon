@@ -7,14 +7,12 @@ import type {
 const KIND_CODES: Record<PersonKind, string> = {
   STUDENT: 'STU',
   TEACHER: 'TCH',
-  PARENT: 'PAR',
   STAFF: 'STF',
 };
 
 const KIND_CARD_LETTERS: Record<PersonKind, string> = {
   STUDENT: 'S',
   TEACHER: 'T',
-  PARENT: 'P',
   STAFF: 'F',
 };
 

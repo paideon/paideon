@@ -1,4 +1,4 @@
-import { ButtonLink, Heading, InlineLink, SchoolLogo, Text } from '@paideon/ui';
+import { BrandMark, ButtonLink, Heading, InlineLink, Text } from '@paideon/ui';
 
 import { SessionRedirect } from '@/components/common/SessionRedirect';
 import { ROUTES } from '@/lib/routes';
@@ -14,7 +14,7 @@ export default function LandingPage() {
 
       <div className="flex flex-1 flex-col items-center justify-center gap-space-6 text-center">
         <div className="w-40">
-          <SchoolLogo variant="crest-only" />
+          <BrandMark />
         </div>
         <div className="flex flex-col gap-space-2">
           <Heading as="h1" level="h1">
