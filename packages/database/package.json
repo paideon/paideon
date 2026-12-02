@@ -26,5 +26,19 @@
     "prisma": "7.10.0",
     "tsx": "^4.20.3",
     "typescript": "~6.0.3"
+  },
+  "nx": {
+    "targets": {
+      "generate": {
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/prisma/schema.prisma",
+          "{projectRoot}/prisma.config.ts"
+        ],
+        "outputs": [
+          "{projectRoot}/generated"
+        ]
+      }
+    }
   }
 }
