@@ -8,17 +8,14 @@
     "test": "jest"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.1",
     "@paideon/contracts": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.47.0",
-    "react-hook-form": "^7.88.0",
-    "tailwind-merge": "^3.7.0",
-    "zod": "^3.25.0"
+    "tailwind-merge": "^3.7.0"
   },
   "peerDependencies": {
     "framer-motion": "^12.34.3",
-    "next": "^16.4.0",
+    "next": "^16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
@@ -30,7 +27,7 @@
     "@types/react-dom": "^19.3.0",
     "framer-motion": "^12.34.3",
     "jest-environment-jsdom": "^30.0.2",
-    "next": "~16.4.0",
+    "next": "~16.4.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "~6.0.3"

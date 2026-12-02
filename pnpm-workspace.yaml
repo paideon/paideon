@@ -15,3 +15,7 @@ allowBuilds:
   nx: true
   sharp: true
   unrs-resolver: true
+
+overrides:
+  proxy-addr: 2.0.8
+  websocket-driver: 0.7.5
