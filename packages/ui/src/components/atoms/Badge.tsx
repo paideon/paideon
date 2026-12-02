@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ElementType } from 'react';
+import { createElement, type ElementType } from 'react';
 
 import { cn } from '../../utilities/cn';
 
@@ -66,15 +66,15 @@ export function Badge(props: BadgeProps) {
 
   const ariaLabel = props.variant === 'status' ? `Status: ${label}` : undefined;
 
-  return (
-    <Tag
-      ref={ref}
-      aria-label={ariaLabel}
-      data-variant={variant}
-      data-status={props.variant === 'status' ? props.status : undefined}
-      className={cn(base, colorClass, className)}
-    >
-      {label}
-    </Tag>
+  return createElement(
+    Tag,
+    {
+      ref,
+      'aria-label': ariaLabel,
+      'data-variant': variant,
+      'data-status': props.variant === 'status' ? props.status : undefined,
+      className: cn(base, colorClass, className),
+    },
+    label,
   );
 }

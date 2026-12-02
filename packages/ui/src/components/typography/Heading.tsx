@@ -1,4 +1,5 @@
 import {
+  createElement,
   type Ref,
   type ElementType,
   type ComponentPropsWithoutRef,
@@ -57,19 +58,19 @@ export const Heading = ({
   ...rest
 }: HeadingProps) => {
   const Tag = as || level;
-  return (
-    <Tag
-      ref={ref}
-      className={cn(
+  return createElement(
+    Tag,
+    {
+      ref,
+      className: cn(
         'font-display',
         colorClasses[color],
         levelSizeMap[level],
         className,
-      )}
-      {...rest}
-    >
-      {children}
-    </Tag>
+      ),
+      ...rest,
+    },
+    children,
   );
 };
 

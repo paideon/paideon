@@ -1,5 +1,10 @@
 // components/atoms/EyebrowLabel.tsx
-import { type ElementType, type ReactNode, type Ref } from 'react';
+import {
+  createElement,
+  type ElementType,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { cn } from '../../utilities/cn';
 
@@ -43,21 +48,22 @@ export const EyebrowLabel = ({
   truncate = false,
   ref,
   ...rest
-}: EyebrowLabelProps) => (
-  <Tag
-    ref={ref}
-    aria-hidden={ariaHidden}
-    className={cn(
-      'font-body uppercase select-none',
-      variantClasses[variant],
-      sizeClasses[size],
-      truncate && 'truncate',
-      className,
-    )}
-    {...rest}
-  >
-    {children}
-  </Tag>
-);
+}: EyebrowLabelProps) =>
+  createElement(
+    Tag,
+    {
+      ref,
+      'aria-hidden': ariaHidden,
+      className: cn(
+        'font-body uppercase select-none',
+        variantClasses[variant],
+        sizeClasses[size],
+        truncate && 'truncate',
+        className,
+      ),
+      ...rest,
+    },
+    children,
+  );
 
 EyebrowLabel.displayName = 'EyebrowLabel';

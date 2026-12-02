@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, type ElementType } from 'react';
+import { createElement, type ReactNode, type ElementType } from 'react';
 
 import { cn } from '../../utilities/cn';
 
@@ -89,12 +89,7 @@ export function NavLink({
 
   // Polymorphic — e.g. <NavLink as={motion.a}>
   if (Component) {
-    return (
-      <Component ref={ref} {...commonProps}>
-        {' '}
-        {children}
-      </Component>
-    );
+    return createElement(Component, { ref, ...commonProps }, ' ', children);
   }
 
   // External — plain <a> with new-tab warning for screen readers

@@ -1,4 +1,5 @@
 import {
+  createElement,
   type ElementType,
   type ComponentPropsWithoutRef,
   type Ref,
@@ -59,19 +60,19 @@ export const Text = ({
   ref,
   ...rest
 }: TextProps) => {
-  return (
-    <Tag
-      ref={ref}
-      className={cn(
+  return createElement(
+    Tag,
+    {
+      ref,
+      className: cn(
         variantClasses[variant],
         colorClasses[color],
         align ? `text-${align}` : undefined,
         className,
-      )}
-      {...rest}
-    >
-      {children}
-    </Tag>
+      ),
+      ...rest,
+    },
+    children,
   );
 };
 
