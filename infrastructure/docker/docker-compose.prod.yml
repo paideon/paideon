@@ -43,7 +43,7 @@ services:
       [
         'pnpm',
         '--dir',
-        '/repo',
+        '/app',
         'exec',
         'prisma',
         'migrate',

@@ -4,7 +4,7 @@ RUN corepack enable
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm db:generate
+RUN DATABASE_URL=postgresql://paideon:build-only@localhost:5432/paideon_build pnpm db:generate
 RUN pnpm nx build api
 
 FROM node:24-alpine AS runtime
@@ -18,6 +18,7 @@ COPY --from=build /repo/packages/contracts/package.json ./packages/contracts/pac
 COPY --from=build /repo/packages/contracts/dist ./packages/contracts/dist
 COPY --from=build /repo/packages/contracts/node_modules ./packages/contracts/node_modules
 COPY --from=build /repo/packages/database/node_modules ./packages/database/node_modules
+COPY --from=build /repo/packages/database/package.json ./packages/database/package.json
 COPY --from=build /repo/packages/database/prisma ./packages/database/prisma
 COPY --from=build /repo/packages/database/generated ./packages/database/generated
 COPY --from=build /repo/package.json ./package.json
