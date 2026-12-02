@@ -20,7 +20,7 @@
     "db:migrate": "pnpm --filter @paideon/database migrate",
     "db:seed": "pnpm --filter @paideon/database exec prisma db seed",
     "db:studio": "pnpm --filter @paideon/database studio",
-    "smoke:library": "node scripts/library-smoke.mjs"
+    "smoke:library": "node --env-file=.env scripts/library-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

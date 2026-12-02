@@ -55,12 +55,19 @@ function executeSql(sql) {
 }
 
 async function main() {
+  const password = process.env.LIBRARIAN_PASSWORD;
+  if (!password) {
+    throw new Error(
+      'Set LIBRARIAN_PASSWORD in .env to run the library smoke test.',
+    );
+  }
+
   const login = await request('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       identifier: process.env.LIBRARIAN_EMAIL ?? 'librarian@paideon.local',
-      password: process.env.LIBRARIAN_PASSWORD ?? 'LibraryDesk!2026',
+      password,
     }),
   });
   const accessToken = login?.data?.accessToken ?? login?.accessToken;
