@@ -271,8 +271,7 @@ export class AuthService {
       },
     });
 
-    // TODO: replace with real email service in email module.
-    console.log(`[DEV] Activation token for ${email}: ${rawToken}`);
+    // TODO: deliver through the email service without logging the token.
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -369,7 +368,7 @@ export class AuthService {
       },
     });
 
-    console.log(`[DEV] Password reset token for ${dto.email}: ${rawToken}`);
+    // TODO: deliver through the email service without logging the token.
   }
 
   // ─────────────────────────────────────────────────────────────
