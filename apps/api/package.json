@@ -44,7 +44,27 @@
       "test": {
         "options": {
           "passWithNoTests": true
-        }
+        },
+        "dependsOn": [
+          "^build",
+          {
+            "projects": [
+              "@paideon/database"
+            ],
+            "target": "generate"
+          }
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "^build",
+          {
+            "projects": [
+              "@paideon/database"
+            ],
+            "target": "generate"
+          }
+        ]
       }
     }
   },
