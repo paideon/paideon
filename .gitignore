@@ -62,3 +62,8 @@ out
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
+# AI tooling
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
