@@ -17,8 +17,8 @@
   "scripts": {
     "dev": "tsc --watch",
     "build": "tsc && pnpm run generate",
-    "generate:css": "node scripts/generate-css-vars.js",
-    "generate:cn": "node scripts/generate-cn-groups.js",
+    "generate:css": "node scripts/generate-css-vars.js && pnpm exec prettier --write ../../apps/portal/src/app/tokens.css",
+    "generate:cn": "node scripts/generate-cn-groups.js && pnpm exec prettier --write ../../packages/ui/src/utilities/cn.ts",
     "generate": "pnpm run generate:css && pnpm run generate:cn",
     "audit:contrast": "node scripts/audit-contrast.js"
   },
