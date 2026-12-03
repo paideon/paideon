@@ -2,7 +2,7 @@ import { StudentBadgeView } from '@/components/people/StudentBadgeView';
 
 export const metadata = { title: 'Student badge · Paideon' };
 
-// The API decides who may print: people.read or library.members.read.
+// The API decides who may print: students.profile.view or library.history.view.
 export default async function StudentBadgePage({
   params,
 }: {

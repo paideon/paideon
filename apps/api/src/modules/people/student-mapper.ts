@@ -21,12 +21,14 @@ export const summarySelect = (currentYearId: string | null) =>
     profileImageId: true,
     studentProfile: {
       select: {
+        id: true,
         admissionNumber: true,
         currentGrade: true,
         currentSection: true,
         medium: true,
         gender: true,
         enrollmentStatus: true,
+        recordStatus: true,
       },
     },
     classEnrollments: {
@@ -78,6 +80,7 @@ export function toSummary(
     medium: profile.medium,
     gender: profile.gender,
     status: profile.enrollmentStatus,
+    recordStatus: profile.recordStatus,
     accountStatus: row.status,
     guardianPhone: options.canSeeGuardianPhone ? guardianPhone : null,
     missing,
@@ -98,11 +101,20 @@ export const detailSelect = {
   updatedAt: true,
   studentProfile: {
     select: {
+      id: true,
       admissionNumber: true,
       nameLocal: true,
       nameLocalLanguage: true,
       nameWithInitials: true,
       enrollmentStatus: true,
+      recordStatus: true,
+      enteredById: true,
+      lastEditedById: true,
+      submissions: {
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+        select: { status: true, reason: true },
+      },
       dateOfBirth: true,
       gender: true,
       religion: true,
@@ -192,6 +204,7 @@ export function toStudent(
     medium: profile.medium,
     gender: profile.gender,
     status: profile.enrollmentStatus,
+    recordStatus: profile.recordStatus,
     accountStatus: row.status,
     guardianPhone: options.canSeeGuardianPhone ? guardianPhone : null,
     missing,
@@ -241,6 +254,10 @@ export function toStudent(
       reason: c.reason,
       createdAt: c.createdAt.toISOString(),
     })),
+    rejectionReason:
+      profile.submissions[0]?.status === 'REJECTED'
+        ? profile.submissions[0].reason
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

@@ -37,13 +37,17 @@ export const NAV_GROUPS: { id: string; label: string }[] = [
 
 /** Anyone holding one of these has something to see on the Library page. */
 export const LIBRARY_CAPABILITIES: readonly CapabilityEnumData[] = [
-  'library.catalog.read',
-  'library.own.read',
-  'library.desk',
-  'library.manage',
-  'library.members.read',
-  'library.fines',
-  'library.reports',
+  'library.catalog.search',
+  'library.own.use',
+  'library.lend',
+  'library.catalog.edit',
+  'library.history.view',
+  'library.fine.manage',
+  'library.report.view',
+  'library.settings.manage',
+  'calendar.view',
+  'calendar.view.all',
+  'calendar.days.manage',
 ];
 
 const NAV_ENTRIES: NavEntry[] = [
@@ -54,7 +58,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'People',
     href: ROUTES.people,
     icon: 'users',
-    needs: 'people.read',
+    needs: 'students.profile.view',
     tile: 'Students, teachers and staff: records, photos and ID badges.',
   },
   {
@@ -63,7 +67,15 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Students',
     href: ROUTES.students,
     icon: 'user',
-    needs: 'people.read',
+    needs: 'students.profile.view',
+  },
+  {
+    id: 'student-approvals',
+    group: 'people',
+    label: 'Student approvals',
+    href: ROUTES.studentApprovals,
+    icon: 'check-circle',
+    needs: 'students.approve',
   },
   {
     id: 'library',
@@ -80,7 +92,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Search books',
     href: ROUTES.libraryCatalog,
     icon: 'search',
-    needs: 'library.catalog.read',
+    needs: 'library.catalog.search',
   },
   {
     id: 'checkout',
@@ -88,7 +100,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Checkout',
     href: ROUTES.libraryCheckout,
     icon: 'arrow-right',
-    needs: 'library.desk',
+    needs: 'library.lend',
     deskTile: 'Lend books to a member.',
   },
   {
@@ -97,7 +109,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Return',
     href: ROUTES.libraryReturn,
     icon: 'arrow-left',
-    needs: 'library.desk',
+    needs: 'library.lend',
     deskTile: 'Take books back and see any fine.',
   },
   {
@@ -106,7 +118,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Books',
     href: ROUTES.libraryBooks,
     icon: 'archive',
-    needs: 'library.manage',
+    needs: 'library.catalog.edit',
     deskTile: 'Add and edit books and copies.',
   },
   {
@@ -115,7 +127,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Members and fines',
     href: ROUTES.libraryMembers,
     icon: 'users',
-    needs: 'library.members.read',
+    needs: 'library.history.view',
     deskTile: "Anyone's loans, history and fines.",
   },
   {
@@ -124,8 +136,26 @@ const NAV_ENTRIES: NavEntry[] = [
     label: 'Overdue',
     href: ROUTES.libraryOverdue,
     icon: 'clock',
-    needs: 'library.reports',
+    needs: 'library.report.view',
     deskTile: 'Books that are late.',
+  },
+  {
+    id: 'library-settings',
+    group: 'library',
+    label: 'Library settings',
+    href: ROUTES.librarySettings,
+    icon: 'building',
+    needs: 'library.settings.manage',
+    deskTile: 'Loan limits, renewals and fine rules.',
+  },
+  {
+    id: 'calendar-school-days',
+    group: 'library',
+    label: 'School days',
+    href: ROUTES.calendarSchoolDays,
+    icon: 'calendar',
+    needs: 'calendar.days.manage',
+    deskTile: 'Weekly days, holidays and extra school days.',
   },
   {
     id: 'badge',

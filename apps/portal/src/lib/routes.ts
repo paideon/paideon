@@ -20,10 +20,13 @@ export const ROUTES = {
   libraryBooks: '/library/books',
   libraryMembers: '/library/members',
   libraryOverdue: '/library/overdue',
+  librarySettings: '/library/settings',
+  calendarSchoolDays: '/calendar/school-days',
   people: '/people',
   students: '/people/students',
   studentNew: '/people/students/new',
   studentBadges: '/people/students/badges',
+  studentApprovals: '/people/students/approvals',
 } as const;
 
 export const studentRoute = (id: string) =>

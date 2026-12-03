@@ -35,7 +35,7 @@ export function PeopleOverview() {
   );
 
   const actions: Action[] = [
-    ...(can(user, 'people.write')
+    ...(can(user, 'students.entry')
       ? [
           {
             label: 'Add student',
@@ -54,7 +54,7 @@ export function PeopleOverview() {
       description: 'Records the office cannot call about.',
       href: `${ROUTES.students}?missingGuardianPhone=true`,
     },
-    ...(can(user, 'people.write')
+    ...(can(user, 'students.entry')
       ? [
           {
             label: 'Import students',
@@ -63,7 +63,7 @@ export function PeopleOverview() {
           },
         ]
       : []),
-    ...(can(user, 'accounts.manage')
+    ...(can(user, 'admin.accounts.manage')
       ? [
           {
             label: 'Invite accounts',

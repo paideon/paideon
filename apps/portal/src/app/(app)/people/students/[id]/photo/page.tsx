@@ -10,7 +10,7 @@ export default async function StudentPhotoPage({
 }) {
   const { id } = await params;
   return (
-    <RequireCapability capability="people.write">
+    <RequireCapability capability="students.entry">
       <StudentPhoto id={id} />
     </RequireCapability>
   );

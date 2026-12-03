@@ -15,7 +15,7 @@ export class SchoolController {
   // The classes of the current academic year, for pickers and filters. Class
   // names are not sensitive, so anyone who can read or edit people may list them.
   @Get('classes')
-  @RequireCapability('people.read', 'people.write')
+  @RequireCapability('students.profile.view', 'students.entry')
   async classes(@CurrentUser() user: JwtPayload): Promise<ClassListData> {
     const rows = await this.prisma.class.findMany({
       where: { schoolId: user.schoolId, academicYear: { isCurrent: true } },

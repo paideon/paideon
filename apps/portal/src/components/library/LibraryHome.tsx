@@ -15,17 +15,17 @@ import { ROUTES } from '@/lib/routes';
 // when the person holds the capability for it, so a librarian is simply a
 // reader who also holds the desk capabilities, and sees both layers here.
 //
-//   Reader layer  (library.catalog.read, library.own.read): search, and my
+//   Reader layer  (library.catalog.search, library.own.use): search, and my
 //                 borrowed books, fines and history.
-//   Desk layer    (library.desk and friends): the day's numbers and the
+//   Desk layer    (library.lend and friends): the day's numbers and the
 //                 librarian's tools.
 export function LibraryHome() {
   const user = useCurrentUser();
 
   if (!canAny(user, LIBRARY_CAPABILITIES)) return <ForbiddenState />;
 
-  const mayRead = can(user, 'library.catalog.read');
-  const hasOwnRecord = can(user, 'library.own.read');
+  const mayRead = can(user, 'library.catalog.search');
+  const hasOwnRecord = can(user, 'library.own.use');
   const staffTiles = staffLibraryTiles(user);
 
   return (
@@ -50,7 +50,7 @@ export function LibraryHome() {
           <Heading as="h2" level="h3" id="library-desk-heading">
             Library desk
           </Heading>
-          {can(user, 'library.desk') || can(user, 'library.reports') ? (
+          {can(user, 'library.lend') || can(user, 'library.report.view') ? (
             <LibraryDeskStats />
           ) : null}
           <HomeTiles tiles={staffTiles} label="Library desk tools" />
@@ -62,7 +62,7 @@ export function LibraryHome() {
   );
 }
 
-// Only rendered for people who hold library.own.read, so nobody asks the
+// Only rendered for people who hold library.own.use, so nobody asks the
 // server for a record they would be refused.
 function MyShelf() {
   return (

@@ -19,6 +19,14 @@ import type {
   StudentLibraryData,
   StudentListQueryData,
   StudentPhotoUploadData,
+  StudentApprovalItemData,
+  StudentApprovalQueryData,
+  StudentBulkApprovalData,
+  StudentBulkApprovalResultData,
+  StudentBulkSubmissionData,
+  StudentBulkSubmissionResultData,
+  StudentRejectData,
+  StudentWorkflowResultData,
   StudentSummaryData,
   UpdateStudentData,
 } from '@paideon/contracts';
@@ -32,6 +40,10 @@ import { PhotoService } from '../storage/photo.service';
 import { csvCell } from './csv';
 import { LibraryService } from '../library/library.service';
 import { PaideonIdsService } from './paideon-ids.service';
+import {
+  approvalMissingDetails,
+  mayDecideStudentApproval,
+} from './student-approval-policy';
 import {
   detailSelect,
   summarySelect,
@@ -83,13 +95,13 @@ export class StudentsService {
     return year?.id ?? null;
   }
 
-  /** The people.read filter for this person, as a database condition. */
+  /** The students.profile.view filter for this person, as a database condition. */
   private async readWhere(
     schoolId: string,
     grants: CapabilityGrantData[],
-    extraCapabilities: Array<'library.members.read'> = [],
+    extraCapabilities: Array<'library.history.view'> = [],
   ): Promise<{ where: Prisma.UserWhereInput; yearId: string | null }> {
-    let reach = reachFor(grants, 'people.read');
+    let reach = reachFor(grants, 'students.profile.view');
     for (const capability of extraCapabilities) {
       reach = unionReach(reach, reachFor(grants, capability));
     }
@@ -120,13 +132,13 @@ export class StudentsService {
     return row;
   }
 
-  /** Throws unless people.write reaches this student. */
+  /** Throws unless students.entry reaches this student. */
   private async assertCanWrite(
     actor: JwtPayload,
     grants: CapabilityGrantData[],
     student: { grade: number; classId: string | null },
   ) {
-    const reach = reachFor(grants, 'people.write');
+    const reach = reachFor(grants, 'students.entry');
     if (
       !reachIncludes(reach, { grade: student.grade, classId: student.classId })
     ) {
@@ -253,7 +265,10 @@ export class StudentsService {
     const full: Prisma.UserWhereInput = {
       AND: [where, ...this.listFilters(query, yearId)],
     };
-    const canSeeGuardianPhone = holdsSchoolWide(grants, 'people.read');
+    const canSeeGuardianPhone = holdsSchoolWide(
+      grants,
+      'students.profile.view',
+    );
 
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.user.count({ where: full }),
@@ -276,6 +291,225 @@ export class StudentsService {
     };
   }
 
+  async approvals(
+    actor: JwtPayload,
+    grants: CapabilityGrantData[],
+    query: StudentApprovalQueryData,
+  ): Promise<PaginatedData<StudentApprovalItemData>> {
+    const { where: readable, yearId } = await this.readWhere(
+      actor.schoolId,
+      grants,
+    );
+    const where: Prisma.StudentSubmissionWhereInput = {
+      schoolId: actor.schoolId,
+      status: 'WAITING',
+      studentProfile: {
+        is: {
+          schoolId: actor.schoolId,
+          recordStatus: 'WAITING',
+          user: { is: readable },
+        },
+      },
+    };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.studentSubmission.count({ where }),
+      this.prisma.studentSubmission.findMany({
+        where,
+        orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          submittedAt: true,
+          submittedBy: { select: { firstName: true, lastName: true } },
+          studentProfile: {
+            select: { user: { select: summarySelect(yearId) } },
+          },
+        },
+      }),
+    ]);
+    return {
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      items: rows.map((row) => ({
+        id: row.studentProfile.user.id,
+        submissionId: row.id,
+        submittedAt: row.submittedAt.toISOString(),
+        submittedBy: `${row.submittedBy.firstName} ${row.submittedBy.lastName}`,
+        student: toSummary(row.studentProfile.user, {
+          canSeeGuardianPhone: holdsSchoolWide(grants, 'students.profile.view'),
+          urls: this.urls,
+        }),
+      })),
+    };
+  }
+
+  private assertNotWaiting(recordStatus: 'DRAFT' | 'WAITING' | 'APPROVED') {
+    if (recordStatus === 'WAITING') {
+      throw new ConflictException(
+        'This student record is waiting for approval and cannot be changed.',
+      );
+    }
+  }
+
+  async submit(
+    id: string,
+    actor: JwtPayload,
+    grants: CapabilityGrantData[],
+    context: RequestContext,
+  ): Promise<StudentWorkflowResultData> {
+    const row = await this.loadForRead(id, actor, grants);
+    const profile = row.studentProfile!;
+    if (profile.recordStatus !== 'DRAFT') {
+      throw new ConflictException('Only a Draft record can be submitted.');
+    }
+    const missing = approvalMissingDetails({
+      hasNameWithInitials: Boolean(profile.nameWithInitials?.trim()),
+      hasPhoto: Boolean(row.profileImageId),
+      hasGuardian: row.emergencyContacts.length > 0,
+      hasCurrentClass: row.classEnrollments.some(
+        (entry) => entry.academicYear.isCurrent,
+      ),
+    });
+    if (missing.length) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: `Complete the required details before submitting: ${missing.join(', ')}.`,
+        code: 'STUDENT_INCOMPLETE',
+        missing,
+      });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.studentProfile.updateMany({
+        where: {
+          id: profile.id,
+          schoolId: actor.schoolId,
+          recordStatus: 'DRAFT',
+        },
+        data: { recordStatus: 'WAITING' },
+      });
+      if (updated.count !== 1)
+        throw new ConflictException('The record changed.');
+      await tx.studentSubmission.create({
+        data: {
+          schoolId: actor.schoolId,
+          studentProfileId: profile.id,
+          submittedById: actor.sub,
+        },
+      });
+      await this.record(actor, context, tx, {
+        action: 'people.student.submit',
+        entityId: id,
+        oldValues: { recordStatus: 'DRAFT' },
+        newValues: { recordStatus: 'WAITING' },
+      });
+    });
+    return { id, recordStatus: 'WAITING' };
+  }
+
+  async approve(
+    id: string,
+    actor: JwtPayload,
+    grants: CapabilityGrantData[],
+    context: RequestContext,
+  ): Promise<StudentWorkflowResultData> {
+    const row = await this.loadForRead(id, actor, grants);
+    const profile = row.studentProfile!;
+    if (profile.recordStatus !== 'WAITING') {
+      throw new ConflictException('This student is not waiting for approval.');
+    }
+    if (
+      !mayDecideStudentApproval(
+        actor.sub,
+        profile.enteredById,
+        profile.lastEditedById,
+      )
+    ) {
+      throw new ForbiddenException(
+        'You cannot approve or reject a record you entered or edited.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const submission = await tx.studentSubmission.findFirst({
+        where: { studentProfileId: profile.id, status: 'WAITING' },
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      });
+      if (!submission)
+        throw new ConflictException(
+          'The approval request is no longer waiting.',
+        );
+      await tx.studentProfile.update({
+        where: { id: profile.id },
+        data: { recordStatus: 'APPROVED' },
+      });
+      await tx.studentSubmission.update({
+        where: { id: submission.id },
+        data: {
+          status: 'APPROVED',
+          decidedById: actor.sub,
+          decidedAt: new Date(),
+        },
+      });
+      await this.record(actor, context, tx, {
+        action: 'people.student.approve',
+        entityId: id,
+        oldValues: { recordStatus: 'WAITING' },
+        newValues: { recordStatus: 'APPROVED' },
+      });
+    });
+    return { id, recordStatus: 'APPROVED' };
+  }
+
+  async reject(
+    id: string,
+    dto: { reason: string },
+    actor: JwtPayload,
+    grants: CapabilityGrantData[],
+    context: RequestContext,
+  ): Promise<StudentWorkflowResultData> {
+    const row = await this.loadForRead(id, actor, grants);
+    const profile = row.studentProfile!;
+    if (profile.recordStatus !== 'WAITING') {
+      throw new ConflictException('This student is not waiting for approval.');
+    }
+    if (
+      !mayDecideStudentApproval(
+        actor.sub,
+        profile.enteredById,
+        profile.lastEditedById,
+      )
+    ) {
+      throw new ForbiddenException(
+        'You cannot approve or reject a record you entered or edited.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const submission = await tx.studentSubmission.findFirst({
+        where: { studentProfileId: profile.id, status: 'WAITING' },
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      });
+      if (!submission)
+        throw new ConflictException(
+          'The approval request is no longer waiting.',
+        );
+      await tx.studentProfile.update({
+        where: { id: profile.id },
+        data: { recordStatus: 'DRAFT' },
+      });
+      await tx.studentSubmission.update({
+        where: { id: submission.id },
+        data: {
+          status: 'REJECTED',
+          reason: dto.reason,
+          decidedById: actor.sub,
+          decidedAt: new Date(),
+        },
+      });
+    });
+    return { id, recordStatus: 'DRAFT' };
+  }
+
   // ───────────────────────── CSV export ─────────────────────────
 
   async exportCsv(
@@ -290,7 +524,10 @@ export class StudentsService {
       take: MAX_EXPORT_ROWS,
       select: summarySelect(yearId),
     });
-    const canSeeGuardianPhone = holdsSchoolWide(grants, 'people.read');
+    const canSeeGuardianPhone = holdsSchoolWide(
+      grants,
+      'students.profile.view',
+    );
 
     const header = [
       'Paideon ID',
@@ -337,12 +574,12 @@ export class StudentsService {
   ): Promise<StudentData> {
     const row = await this.loadForRead(id, actor, grants);
     const profile = row.studentProfile!;
-    const sensitiveReach = reachFor(grants, 'people.sensitive.read');
+    const sensitiveReach = reachFor(grants, 'students.profile.view');
     const enrollment = row.classEnrollments.find(
       (e) => e.academicYear.isCurrent,
     );
     return toStudent(row, {
-      canSeeGuardianPhone: holdsSchoolWide(grants, 'people.read'),
+      canSeeGuardianPhone: holdsSchoolWide(grants, 'students.profile.view'),
       canSeeSensitive: reachIncludes(sensitiveReach, {
         grade: profile.currentGrade,
         classId: enrollment?.classId ?? null,
@@ -351,14 +588,14 @@ export class StudentsService {
     });
   }
 
-  /** The smaller record a badge needs. Librarians may print badges without people.read. */
+  /** The smaller record a badge needs. Librarians may print badges without students.profile.view. */
   async badges(
     actor: JwtPayload,
     grants: CapabilityGrantData[],
     ids: string[],
   ): Promise<StudentBadgeData[]> {
     const { where, yearId } = await this.readWhere(actor.schoolId, grants, [
-      'library.members.read',
+      'library.history.view',
     ]);
     const rows = await this.prisma.user.findMany({
       where: { AND: [where, { id: { in: ids } }] },
@@ -428,7 +665,7 @@ export class StudentsService {
     context: RequestContext,
   ): Promise<{ id: string; paideonId: string }> {
     // Adding a student is a school-wide act: the new record has no scope yet.
-    if (!holdsSchoolWide(grants, 'people.write')) {
+    if (!holdsSchoolWide(grants, 'students.entry')) {
       throw new ForbiddenException({
         statusCode: 403,
         message: 'You do not have access to add students.',
@@ -504,6 +741,9 @@ export class StudentsService {
             studentProfile: {
               create: {
                 schoolId: actor.schoolId,
+                recordStatus: 'DRAFT',
+                enteredById: actor.sub,
+                lastEditedById: actor.sub,
                 admissionNumber: dto.admissionNumber,
                 nameLocal: dto.nameLocal,
                 nameLocalLanguage: dto.nameLocalLanguage,
@@ -602,6 +842,7 @@ export class StudentsService {
   ): Promise<{ id: string }> {
     const existing = await this.loadForRead(id, actor, grants);
     const profile = existing.studentProfile!;
+    this.assertNotWaiting(profile.recordStatus);
     const currentEnrollment = existing.classEnrollments.find(
       (e) => e.academicYear.isCurrent,
     );
@@ -848,7 +1089,10 @@ export class StudentsService {
         if (Object.keys(profileData).length > 0) {
           await tx.studentProfile.update({
             where: { userId: id },
-            data: profileData,
+            data: {
+              ...profileData,
+              lastEditedBy: { connect: { id: actor.sub } },
+            },
           });
         }
         await this.record(actor, context, tx, {
@@ -875,6 +1119,7 @@ export class StudentsService {
   ): Promise<ChangeStudentStatusResultData> {
     const existing = await this.loadForRead(id, actor, grants);
     const profile = existing.studentProfile!;
+    this.assertNotWaiting(profile.recordStatus);
     const current = existing.classEnrollments.find(
       (e) => e.academicYear.isCurrent,
     );
@@ -975,6 +1220,7 @@ export class StudentsService {
   ): Promise<{ photoUrl: string }> {
     const existing = await this.loadForRead(id, actor, grants);
     const profile = existing.studentProfile!;
+    this.assertNotWaiting(profile.recordStatus);
     const current = existing.classEnrollments.find(
       (e) => e.academicYear.isCurrent,
     );
@@ -1037,7 +1283,9 @@ export class StudentsService {
       where: { AND: [where, { id: { in: dto.studentIds } }] },
       select: {
         id: true,
-        studentProfile: { select: { currentGrade: true } },
+        studentProfile: {
+          select: { currentGrade: true, recordStatus: true },
+        },
         classEnrollments: {
           where: { academicYearId: klass.academicYearId },
           select: {
@@ -1048,7 +1296,7 @@ export class StudentsService {
         },
       },
     });
-    const writeReach = reachFor(grants, 'people.write');
+    const writeReach = reachFor(grants, 'students.entry');
     const found = new Set(students.map((s) => s.id));
     const skipped: AssignClassResultData['skipped'] = dto.studentIds
       .filter((id) => !found.has(id))
@@ -1058,6 +1306,9 @@ export class StudentsService {
     for (const student of students) {
       const enrollment = student.classEnrollments[0] ?? null;
       const grade = student.studentProfile?.currentGrade ?? 0;
+      if (student.studentProfile?.recordStatus === 'WAITING') {
+        continue;
+      }
       if (
         !reachIncludes(writeReach, {
           grade,
@@ -1151,7 +1402,7 @@ export class StudentsService {
       (e) => e.academicYear.isCurrent,
     );
     const canSeeSensitive = reachIncludes(
-      reachFor(grants, 'people.sensitive.read'),
+      reachFor(grants, 'students.profile.view'),
       {
         grade: profile.currentGrade,
         classId: enrollment?.classId ?? null,

@@ -17,7 +17,7 @@ export default function HomePage() {
   const name = user.displayName || user.firstName;
 
   // Extras follow what the person can do, not who they are.
-  const atTheDesk = can(user, 'library.desk');
+  const atTheDesk = can(user, 'library.lend');
 
   return (
     <div className="grid gap-space-8 lg:grid-cols-[1fr_20rem]">
@@ -28,7 +28,7 @@ export default function HomePage() {
         />
         <HomeTiles tiles={tiles} />
         {atTheDesk && <LibraryDeskStats />}
-        {can(user, 'library.own.read') && <DueSoonList />}
+        {can(user, 'library.own.use') && <DueSoonList />}
       </div>
       <aside aria-label="Your ID badge">
         <HomeBadge />

@@ -28,11 +28,11 @@ const LOCKED_REASON = 'Account temporarily locked';
 
 // Holding any of these shortens the sign-in to 8 hours.
 const SHORT_SESSION_CAPABILITIES: CapabilityEnumData[] = [
-  'access.manage',
-  'accounts.manage',
-  'settings.manage',
-  'school.manage',
-  'people.write',
+  'admin.access.manage',
+  'admin.accounts.manage',
+  'library.settings.manage',
+  'admin.structure.manage',
+  'students.entry',
 ];
 
 @Injectable()
@@ -514,7 +514,7 @@ export class AuthService {
       held.has(capability),
     );
     if (changesRecords) return 8 * hour;
-    if (held.has('library.desk') || person.kind === 'STAFF') return 12 * hour;
+    if (held.has('library.lend') || person.kind === 'STAFF') return 12 * hour;
     return 30 * 24 * hour;
   }
 }

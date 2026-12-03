@@ -8,7 +8,7 @@ import { RequireCapability } from '@/components/common/RequireCapability';
 // The API refuses the data on its own as well.
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <RequireCapability capability="library.manage">
+    <RequireCapability capability="library.catalog.edit">
       {children}
     </RequireCapability>
   );

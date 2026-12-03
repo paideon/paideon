@@ -5,12 +5,12 @@ import { CapabilityGuard } from './capability.guard';
 import { RequireCapability } from './require-capability.decorator';
 
 class Routes {
-  @RequireCapability('library.desk')
+  @RequireCapability('library.lend')
   desk() {
     return 'desk';
   }
 
-  @RequireCapability('library.reports', 'library.desk')
+  @RequireCapability('library.report.view', 'library.lend')
   either() {
     return 'either';
   }
@@ -45,14 +45,14 @@ describe('CapabilityGuard', () => {
 
   it('lets in a person who holds the capability', async () => {
     const { guard } = guardFor([
-      { capability: 'library.desk', scope: 'SCHOOL' },
+      { capability: 'library.lend', scope: 'SCHOOL' },
     ]);
     const { context } = contextFor(routes.desk, person);
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
   it('keeps what the person may do on the request for the handler', async () => {
-    const held = [{ capability: 'library.desk', scope: 'SCHOOL' }];
+    const held = [{ capability: 'library.lend', scope: 'SCHOOL' }];
     const { guard, access } = guardFor(held);
     const { context, request } = contextFor(routes.desk, person);
     await guard.canActivate(context);
@@ -66,7 +66,7 @@ describe('CapabilityGuard', () => {
 
   it('refuses a person who does not', async () => {
     const { guard } = guardFor([
-      { capability: 'library.catalog.read', scope: 'SCHOOL' },
+      { capability: 'library.catalog.search', scope: 'SCHOOL' },
     ]);
     const { context } = contextFor(routes.desk, person);
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
@@ -76,7 +76,7 @@ describe('CapabilityGuard', () => {
 
   it('accepts any one of several capabilities', async () => {
     const { guard } = guardFor([
-      { capability: 'library.desk', scope: 'SCHOOL' },
+      { capability: 'library.lend', scope: 'SCHOOL' },
     ]);
     const { context } = contextFor(routes.either, person);
     await expect(guard.canActivate(context)).resolves.toBe(true);
@@ -84,7 +84,7 @@ describe('CapabilityGuard', () => {
 
   it('fails closed on a route nobody labelled', async () => {
     const { guard } = guardFor([
-      { capability: 'library.desk', scope: 'SCHOOL' },
+      { capability: 'library.lend', scope: 'SCHOOL' },
     ]);
     const { context } = contextFor(routes.unlabelled, person);
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
@@ -94,7 +94,7 @@ describe('CapabilityGuard', () => {
 
   it('refuses a request with no signed-in person', async () => {
     const { guard } = guardFor([
-      { capability: 'library.desk', scope: 'SCHOOL' },
+      { capability: 'library.lend', scope: 'SCHOOL' },
     ]);
     const { context } = contextFor(routes.desk);
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(

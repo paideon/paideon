@@ -28,6 +28,7 @@ import {
 
 import { useApiResource } from '@/hooks/useApiResource';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { apiFetch } from '@/lib/api';
 import { can } from '@/lib/capabilities';
 import { formatDate } from '@/lib/format';
 import {
@@ -253,7 +254,10 @@ export function StudentProfile({ id }: { id: string }) {
     StudentSchema,
   );
   const [changing, setChanging] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    variant: 'success' | 'info' | 'error';
+    text: string;
+  } | null>(null);
 
   if (loading && !data) return <LoadingSkeleton variant="section" />;
   if (!data)
@@ -261,9 +265,43 @@ export function StudentProfile({ id }: { id: string }) {
 
   const student = data;
   const name = `${student.firstName} ${student.lastName}`;
-  const mayEdit = can(user, 'people.write');
+  const mayEdit = can(user, 'students.entry');
+  const mayEditRecord = mayEdit && student.recordStatus !== 'WAITING';
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submitForApproval() {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await apiFetch(
+        `/people/students/${encodeURIComponent(student.id)}/submit`,
+        {
+          method: 'POST',
+        },
+      );
+      reload();
+      setNotice({ variant: 'success', text: 'Record submitted for approval.' });
+    } catch (cause) {
+      setNotice({
+        variant: 'error',
+        text:
+          cause instanceof Error ? cause.message : 'Could not submit record.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const items = [
+    ...(mayEditRecord && student.recordStatus === 'DRAFT'
+      ? [
+          {
+            id: 'submit',
+            label: submitting ? 'Submitting...' : 'Submit for approval',
+            onClick: submitForApproval,
+          },
+        ]
+      : []),
     ...(mayEdit
       ? [{ id: 'edit', label: 'Edit', href: studentEditRoute(student.id) }]
       : []),
@@ -290,11 +328,13 @@ export function StudentProfile({ id }: { id: string }) {
 
   function statusChanged(result: ChangeStudentStatusResultData) {
     reload();
-    setNotice(
-      result.activeLoans > 0
-        ? `Status saved. ${result.activeLoans} ${result.activeLoans === 1 ? 'book is' : 'books are'} still out: ask the library desk to collect ${result.activeLoans === 1 ? 'it' : 'them'}.`
-        : 'Status saved.',
-    );
+    setNotice({
+      variant: 'info',
+      text:
+        result.activeLoans > 0
+          ? `Status saved. ${result.activeLoans} ${result.activeLoans === 1 ? 'book is' : 'books are'} still out: ask the library desk to collect ${result.activeLoans === 1 ? 'it' : 'them'}.`
+          : 'Status saved.',
+    });
   }
 
   return (
@@ -337,7 +377,11 @@ export function StudentProfile({ id }: { id: string }) {
           )}
         </Alert>
       )}
-      {notice && <Alert variant="info">{notice}</Alert>}
+      {notice && (
+        <Alert variant={notice.variant === 'error' ? 'error' : 'info'}>
+          {notice.text}
+        </Alert>
+      )}
       {student.missing.length > 0 && (
         <Alert variant="warning" title="Some details are missing">
           {student.missing.includes('PHOTO') && 'No photo yet. '}
@@ -373,7 +417,7 @@ export function StudentProfile({ id }: { id: string }) {
             label: 'Class history',
             content: <ClassHistoryTab student={student} />,
           },
-          ...(can(user, 'library.members.read')
+          ...(can(user, 'library.history.view')
             ? [
                 {
                   id: 'library',

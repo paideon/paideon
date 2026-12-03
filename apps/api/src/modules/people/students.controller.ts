@@ -23,6 +23,8 @@ import {
   PHOTO_MAX_BYTES,
   StudentListQuerySchema,
   StudentPhotoUploadSchema,
+  StudentApprovalQuerySchema,
+  StudentRejectSchema,
   UpdateStudentSchema,
 } from '@paideon/contracts';
 import type {
@@ -34,6 +36,8 @@ import type {
   PaginationQueryData,
   StudentListQueryData,
   StudentPhotoUploadData,
+  StudentApprovalQueryData,
+  StudentRejectData,
   UpdateStudentData,
 } from '@paideon/contracts';
 import { CapabilityGuard } from '../access/capability.guard';
@@ -62,7 +66,7 @@ export class StudentsController {
   constructor(private readonly students: StudentsService) {}
 
   @Get()
-  @RequireCapability('people.read')
+  @RequireCapability('students.profile.view')
   list(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -72,7 +76,7 @@ export class StudentsController {
   }
 
   @Get('export.csv')
-  @RequireCapability('people.read')
+  @RequireCapability('students.profile.view')
   async exportCsv(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -88,7 +92,7 @@ export class StudentsController {
 
   // Badges need less than the whole profile, so the library desk may print them.
   @Get('badges')
-  @RequireCapability('people.read', 'library.members.read')
+  @RequireCapability('students.profile.view', 'library.history.view')
   badges(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -104,7 +108,7 @@ export class StudentsController {
   }
 
   @Post('badge-print')
-  @RequireCapability('people.read', 'library.members.read')
+  @RequireCapability('students.profile.view', 'library.history.view')
   async badgePrint(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -120,8 +124,52 @@ export class StudentsController {
     return { recorded };
   }
 
+  @Get('approvals')
+  @RequireCapability('students.approve')
+  approvals(
+    @CurrentUser() user: JwtPayload,
+    @Grants() grants: CapabilityGrantData[],
+    @ZodQuery(StudentApprovalQuerySchema) query: StudentApprovalQueryData,
+  ) {
+    return this.students.approvals(user, grants, query);
+  }
+
+  @Post(':id/submit')
+  @RequireCapability('students.entry')
+  submit(
+    @CurrentUser() user: JwtPayload,
+    @Grants() grants: CapabilityGrantData[],
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.students.submit(id, user, grants, contextOf(req));
+  }
+
+  @Post(':id/approve')
+  @RequireCapability('students.approve')
+  approve(
+    @CurrentUser() user: JwtPayload,
+    @Grants() grants: CapabilityGrantData[],
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.students.approve(id, user, grants, contextOf(req));
+  }
+
+  @Post(':id/reject')
+  @RequireCapability('students.approve')
+  reject(
+    @CurrentUser() user: JwtPayload,
+    @Grants() grants: CapabilityGrantData[],
+    @Param('id') id: string,
+    @ZodBody(StudentRejectSchema) dto: StudentRejectData,
+    @Req() req: Request,
+  ) {
+    return this.students.reject(id, dto, user, grants, contextOf(req));
+  }
+
   @Post('assign-class')
-  @RequireCapability('people.write')
+  @RequireCapability('students.entry')
   assignClass(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -132,7 +180,7 @@ export class StudentsController {
   }
 
   @Post()
-  @RequireCapability('people.write')
+  @RequireCapability('students.entry')
   create(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -143,7 +191,7 @@ export class StudentsController {
   }
 
   @Get(':id')
-  @RequireCapability('people.read')
+  @RequireCapability('students.profile.view')
   get(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -153,7 +201,7 @@ export class StudentsController {
   }
 
   @Patch(':id')
-  @RequireCapability('people.write')
+  @RequireCapability('students.entry')
   update(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -165,7 +213,7 @@ export class StudentsController {
   }
 
   @Post(':id/status')
-  @RequireCapability('people.write')
+  @RequireCapability('students.entry')
   changeStatus(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -178,7 +226,7 @@ export class StudentsController {
 
   // multipart/form-data: the file in "file", the crop as plain fields.
   @Post(':id/photo')
-  @RequireCapability('people.write')
+  @RequireCapability('students.entry')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: PHOTO_MAX_BYTES } }),
   )
@@ -201,10 +249,10 @@ export class StudentsController {
     );
   }
 
-  // library.members.read is checked here; seeing the student at all (people.read
+  // library.history.view is checked here; seeing the student at all (students.profile.view
   // at the right scope) is checked by the service, which answers 404 otherwise.
   @Get(':id/library')
-  @RequireCapability('library.members.read')
+  @RequireCapability('library.history.view')
   library(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -214,7 +262,7 @@ export class StudentsController {
   }
 
   @Get(':id/activity')
-  @RequireCapability('people.read')
+  @RequireCapability('students.profile.view')
   activity(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],

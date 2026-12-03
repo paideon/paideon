@@ -52,13 +52,17 @@ describe('AccessService.capabilitiesFor', () => {
   it('adds up an assigned role, an automatic role and a grant', async () => {
     const { service, prisma } = build();
     prisma['memberRole']['findMany'].mockResolvedValue([
-      { scope: 'SCHOOL', role: { capabilities: caps('library.desk') } },
+      { scope: 'SCHOOL', role: { capabilities: caps('library.lend') } },
     ]);
     prisma['accessRole']['findMany'].mockResolvedValue([
-      { capabilities: caps('library.own.read') },
+      { capabilities: caps('library.own.use') },
     ]);
     prisma['capabilityGrant']['findMany'].mockResolvedValue([
-      { capability: 'people.read', scope: 'GRADE:7', expiresAt: null },
+      {
+        capability: 'students.profile.view',
+        scope: 'GRADE:7',
+        expiresAt: null,
+      },
     ]);
 
     const result = await service.capabilitiesFor(actor);
@@ -66,12 +70,12 @@ describe('AccessService.capabilitiesFor', () => {
 
     expect(names).toEqual(
       expect.arrayContaining([
-        'library.desk@SCHOOL',
-        'library.own.read@SCHOOL',
-        'people.read@GRADE:7',
-        // implied by library.desk
-        'library.catalog.read@SCHOOL',
-        'library.members.read@SCHOOL',
+        'library.lend@SCHOOL',
+        'library.own.use@SCHOOL',
+        'students.profile.view@GRADE:7',
+        // implied by library.lend
+        'library.catalog.search@SCHOOL',
+        'library.history.view@SCHOOL',
       ]),
     );
   });
@@ -95,14 +99,18 @@ describe('AccessService.capabilitiesFor', () => {
 describe('AccessService: nobody climbs higher than they are', () => {
   it('refuses to put a capability you do not hold into a new role', async () => {
     const { service, prisma } = build();
-    // The actor holds only library.desk and is not a super admin.
+    // The actor holds only library.lend and is not a super admin.
     prisma['memberRole']['findMany'].mockResolvedValue([
-      { scope: 'SCHOOL', role: { capabilities: caps('library.desk') } },
+      { scope: 'SCHOOL', role: { capabilities: caps('library.lend') } },
     ]);
     await expect(
       service.createRole(
         actor,
-        { key: 'sneaky', name: 'Sneaky', capabilities: ['audit.view'] },
+        {
+          key: 'sneaky',
+          name: 'Sneaky',
+          capabilities: ['admin.activity.view'],
+        },
         {},
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -119,15 +127,15 @@ describe('AccessService: nobody climbs higher than they are', () => {
       description: null,
       isSystem: false,
       locked: false,
-      capabilities: caps('audit.view'),
+      capabilities: caps('admin.activity.view'),
       _count: { members: 0 },
     });
     const role = await service.createRole(
       actor,
-      { key: 'helper', name: 'Helper', capabilities: ['audit.view'] },
+      { key: 'helper', name: 'Helper', capabilities: ['admin.activity.view'] },
       {},
     );
-    expect(role.capabilities).toEqual(['audit.view']);
+    expect(role.capabilities).toEqual(['admin.activity.view']);
   });
 });
 
@@ -137,7 +145,7 @@ describe('AccessService.removeRole', () => {
     prisma['memberRole']['findFirst'].mockResolvedValue({
       id: 'm1',
       scope: 'SCHOOL',
-      role: { key: 'super-admin', capabilities: caps('access.manage') },
+      role: { key: 'super-admin', capabilities: caps('admin.access.manage') },
     });
     // The actor is a super admin; only one super admin exists.
     prisma['memberRole']['count']
@@ -154,7 +162,7 @@ describe('AccessService.removeRole', () => {
     prisma['memberRole']['findFirst'].mockResolvedValue({
       id: 'm1',
       scope: 'SCHOOL',
-      role: { key: 'super-admin', capabilities: caps('access.manage') },
+      role: { key: 'super-admin', capabilities: caps('admin.access.manage') },
     });
     prisma['memberRole']['count'].mockResolvedValueOnce(0); // not a super admin
     await expect(

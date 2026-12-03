@@ -1,6 +1,6 @@
 // Access management: roles, who holds them, and extra grants. Used by the
 // /api/access endpoints and the /settings/access screens. Everything here
-// needs the access.manage capability.
+// needs the admin.access.manage capability.
 
 import { z } from 'zod';
 import {

@@ -10,7 +10,7 @@ export default async function EditStudentPage({
 }) {
   const { id } = await params;
   return (
-    <RequireCapability capability="people.write">
+    <RequireCapability capability="students.entry">
       <EditStudent id={id} />
     </RequireCapability>
   );

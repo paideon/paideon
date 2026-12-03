@@ -15,6 +15,8 @@ import {
   UserStatus,
 } from '@paideon/database/generated/client/client';
 import { randomUUID } from 'crypto';
+import type { LibrarySettingsPatchData } from '@paideon/contracts';
+import { calculateOverdueFine } from './library-fines';
 import { PrismaService } from '../prisma/prisma.service';
 import { BooksQueryDto, CreateBookDto, UpdateBookDto } from './dto/library.dto';
 
@@ -34,6 +36,64 @@ type CsvRow = {
 @Injectable()
 export class LibraryService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async settings(schoolId: string) {
+    const config = await this.prisma.libraryConfig.findUnique({
+      where: { schoolId },
+    });
+    if (!config) throw new NotFoundException('Library settings not found.');
+    return {
+      studentLoanLimit: config.studentLoanLimit,
+      staffLoanLimit: config.staffLoanLimit,
+      loanLengthDays: config.loanLengthDays,
+      renewalLimit: config.renewalLimit,
+      holdSchoolDays: config.holdSchoolDays,
+      reservationLimit: config.reservationLimit,
+      overdueStopsBorrowing: config.overdueStopsBorrowing,
+      finesEnabled: config.finesEnabled,
+      fineDailyAmount: Number(config.fineDailyAmount),
+      fineGraceDays: config.fineGraceDays,
+      fineMaximumPerLoan: Number(config.fineMaximumPerLoan),
+    };
+  }
+
+  async updateSettings(schoolId: string, dto: LibrarySettingsPatchData) {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.libraryConfig.findUnique({
+        where: { schoolId },
+      });
+      if (!current) throw new NotFoundException('Library settings not found.');
+      const next = { ...dto };
+      if (
+        next.finesEnabled &&
+        ((next.fineDailyAmount ?? Number(current.fineDailyAmount)) <= 0 ||
+          (next.fineMaximumPerLoan ?? Number(current.fineMaximumPerLoan)) <= 0)
+      )
+        throw new BadRequestException(
+          'Fine amount and maximum must be greater than zero.',
+        );
+      const config = await tx.libraryConfig.update({
+        where: { schoolId },
+        data: next,
+      });
+      if (
+        dto.finesEnabled !== undefined &&
+        dto.finesEnabled !== current.finesEnabled
+      ) {
+        if (dto.finesEnabled) {
+          await tx.libraryFinesOnPeriod.create({
+            data: { schoolId, fromDate: new Date() },
+          });
+        } else {
+          await tx.libraryFinesOnPeriod.updateMany({
+            where: { schoolId, toDate: null },
+            data: { toDate: new Date() },
+          });
+        }
+      }
+      return this.settings(schoolId);
+    });
+  }
 
   async listBooks(schoolId: string, query: BooksQueryDto) {
     const search = query.q?.trim();
@@ -360,8 +420,8 @@ export class LibraryService {
       const config = await tx.libraryConfig.findUnique({ where: { schoolId } });
       const maximum =
         member.kind === PersonKind.STUDENT
-          ? (config?.maxLoansStudent ?? 3)
-          : (config?.maxLoansTeacher ?? 10);
+          ? (config?.studentLoanLimit ?? 2)
+          : (config?.staffLoanLimit ?? 10);
       const activeCount = await tx.loan.count({
         where: {
           schoolId,
@@ -375,22 +435,20 @@ export class LibraryService {
         );
       }
 
-      const unpaid = await tx.fine.aggregate({
-        where: {
-          schoolId,
-          userId: member.id,
-          status: { in: [FineStatus.PENDING, FineStatus.PARTIAL] },
-        },
-        _sum: { amountLKR: true, amountPaidLKR: true },
-      });
-      const balance =
-        Number(unpaid._sum.amountLKR ?? 0) -
-        Number(unpaid._sum.amountPaidLKR ?? 0);
-      const fineThreshold = Number(config?.maxFineLKR ?? 500);
-      if (balance > fineThreshold) {
-        throw new BadRequestException(
-          `Checkout blocked: unpaid fines exceed Rs ${fineThreshold.toFixed(2)}.`,
-        );
+      if (config?.overdueStopsBorrowing) {
+        const overdueCount = await tx.loan.count({
+          where: {
+            schoolId,
+            userId: member.id,
+            status: { in: [LoanStatus.ACTIVE, LoanStatus.OVERDUE] },
+            dueDate: { lt: new Date() },
+          },
+        });
+        if (overdueCount > 0) {
+          throw new BadRequestException(
+            'Checkout blocked: the member has overdue library books.',
+          );
+        }
       }
 
       const copy = await tx.bookCopy.findFirst({
@@ -411,14 +469,14 @@ export class LibraryService {
         );
       }
 
-      const loanDays = config?.loanDurationDays ?? 14;
+      const loanDays = config?.loanLengthDays ?? 14;
       const loan = await tx.loan.create({
         data: {
           schoolId,
           userId: member.id,
           copyId: copy.id,
           dueDate: new Date(Date.now() + loanDays * dayMs),
-          maxRenewals: config?.maxRenewals ?? 2,
+          maxRenewals: config?.renewalLimit ?? 1,
           checkoutCondition: BookCondition.GOOD,
           checkedOutBy: actorId,
         },
@@ -492,18 +550,64 @@ export class LibraryService {
         const config = await tx.libraryConfig.findUnique({
           where: { schoolId },
         });
-        const dailyRate = config?.overdueFinePerDayLKR ?? new Prisma.Decimal(2);
-        fine = await tx.fine.create({
-          data: {
-            schoolId,
-            userId: loan.userId,
-            loanId: loan.id,
-            type: FineType.OVERDUE,
-            amountLKR: dailyRate.mul(daysOverdue),
-            daysOverdue,
-            dailyRateLKR: dailyRate,
-          },
-        });
+        if (config?.finesEnabled) {
+          const periods = await tx.libraryFinesOnPeriod.findMany({
+            where: { schoolId },
+            orderBy: { fromDate: 'asc' },
+          });
+          const settings = await tx.schoolCalendarSettings.findUnique({
+            where: { schoolId },
+            select: { weeklyDays: true },
+          });
+          const dates = await tx.calendarDate.findMany({
+            where: { schoolId, date: { gte: loan.dueDate, lte: now } },
+          });
+          const profile = await tx.studentProfile.findUnique({
+            where: { userId: loan.userId },
+            select: { currentGrade: true },
+          });
+          const enrollment = await tx.classEnrollment.findFirst({
+            where: {
+              schoolId,
+              studentUserId: loan.userId,
+              academicYear: { isCurrent: true },
+            },
+            select: { classId: true },
+          });
+          const calc = calculateOverdueFine({
+            dueDate: loan.dueDate,
+            endDate: now,
+            graceDays: config.fineGraceDays,
+            dailyAmount: Number(config.fineDailyAmount),
+            maximum: Number(config.fineMaximumPerLoan),
+            periods,
+            calendar: {
+              weeklyDays: settings?.weeklyDays ?? [1, 2, 3, 4, 5],
+              dates: dates.map((entry) => ({
+                date: entry.date,
+                kind: entry.kind,
+                wholeSchool: entry.wholeSchool,
+                grades: entry.grades,
+                classIds: entry.classIds,
+              })),
+              grade: profile?.currentGrade,
+              classId: enrollment?.classId ?? null,
+            },
+          });
+          if (calc.amount > 0) {
+            fine = await tx.fine.create({
+              data: {
+                schoolId,
+                userId: loan.userId,
+                loanId: loan.id,
+                type: FineType.OVERDUE,
+                amountLKR: new Prisma.Decimal(calc.amount),
+                daysOverdue: calc.chargedSchoolDays,
+                dailyRateLKR: config.fineDailyAmount,
+              },
+            });
+          }
+        }
       }
       return {
         message: `Returned "${copy.book.title}" from ${loan.user.firstName} ${loan.user.lastName}.`,
@@ -536,7 +640,7 @@ export class LibraryService {
       const config = await tx.libraryConfig.findUnique({ where: { schoolId } });
       const dueDate = new Date(
         Math.max(Date.now(), loan.dueDate.getTime()) +
-          (config?.loanDurationDays ?? 14) * dayMs,
+          (config?.loanLengthDays ?? 14) * dayMs,
       );
       const renewed = await tx.loan.update({
         where: { id: loan.id },

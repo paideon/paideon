@@ -39,10 +39,17 @@ containing the API, portal, and shared packages.
    pnpm db:generate
    ```
 
-The repository does not currently contain Prisma migration files or the
-configured seed file. A fresh, empty database therefore cannot be initialized
-from this checkout yet. The API start command below requires a database whose
-schema has already been provisioned.
+5. Apply the migrations and seed the local school, system roles, super admin,
+   and librarian:
+
+   ```sh
+   pnpm db:migrate
+   pnpm db:seed
+   ```
+
+   Set the `PAIDEON_SEED_*` values in `.env` before seeding. Use separate,
+   strong passwords for the super admin and librarian. The seed has no
+   default credentials and is idempotent.
 
 ## Run locally
 

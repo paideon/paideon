@@ -31,10 +31,10 @@ import { AccessService } from './access.service';
 import { CapabilityGuard } from './capability.guard';
 import { RequireCapability } from './require-capability.decorator';
 
-// Roles, who holds them, and extra grants. Everything here needs access.manage.
+// Roles, who holds them, and extra grants. Everything here needs admin.access.manage.
 @Controller('access')
 @UseGuards(JwtAuthGuard, CapabilityGuard)
-@RequireCapability('access.manage')
+@RequireCapability('admin.access.manage')
 export class AccessController {
   constructor(private readonly access: AccessService) {}
 

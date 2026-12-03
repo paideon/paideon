@@ -42,6 +42,24 @@ export const STUDENT_STATUS_LABELS: Record<StudentStatusEnumData, string> = {
   GRADUATED: 'Graduated',
 };
 
+export const STUDENT_RECORD_STATUS_VALUES = [
+  'DRAFT',
+  'WAITING',
+  'APPROVED',
+] as const;
+export const StudentRecordStatusEnum = z.enum(STUDENT_RECORD_STATUS_VALUES);
+export type StudentRecordStatusEnumData = z.infer<
+  typeof StudentRecordStatusEnum
+>;
+export const STUDENT_RECORD_STATUS_LABELS: Record<
+  StudentRecordStatusEnumData,
+  string
+> = {
+  DRAFT: 'Draft',
+  WAITING: 'Waiting for approval',
+  APPROVED: 'Approved',
+};
+
 export const ChangeStudentStatusSchema = z
   .object({
     status: StudentStatusEnum,
@@ -370,6 +388,7 @@ export const StudentSummarySchema = z.object({
   medium: MediumEnum,
   gender: GenderEnum,
   status: StudentStatusEnum,
+  recordStatus: StudentRecordStatusEnum,
   accountStatus: AccountStatusEnum,
   /** Null when there is none, or when the viewer may not see it. */
   guardianPhone: z.string().nullable(),
@@ -379,6 +398,59 @@ export type StudentSummaryData = z.infer<typeof StudentSummarySchema>;
 
 export const StudentListSchema = paginated(StudentSummarySchema);
 export type StudentListData = z.infer<typeof StudentListSchema>;
+
+export const StudentApprovalItemSchema = z.object({
+  id: z.string(),
+  submissionId: z.string(),
+  submittedAt: z.string(),
+  submittedBy: z.string(),
+  student: StudentSummarySchema,
+});
+export type StudentApprovalItemData = z.infer<typeof StudentApprovalItemSchema>;
+export const StudentApprovalListSchema = paginated(StudentApprovalItemSchema);
+export type StudentApprovalListData = z.infer<typeof StudentApprovalListSchema>;
+export const StudentApprovalQuerySchema = PaginationQuerySchema;
+export type StudentApprovalQueryData = z.infer<
+  typeof StudentApprovalQuerySchema
+>;
+
+export const StudentBulkApprovalSchema = z
+  .object({
+    studentIds: z.array(z.string().min(1)).min(1).max(100),
+  })
+  .strict();
+export type StudentBulkApprovalData = z.infer<typeof StudentBulkApprovalSchema>;
+export const StudentBulkSubmissionSchema = StudentBulkApprovalSchema;
+export type StudentBulkSubmissionData = z.infer<
+  typeof StudentBulkSubmissionSchema
+>;
+export const StudentRejectSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(500),
+  })
+  .strict();
+export type StudentRejectData = z.infer<typeof StudentRejectSchema>;
+export const StudentWorkflowResultSchema = z.object({
+  id: z.string(),
+  recordStatus: StudentRecordStatusEnum,
+});
+export type StudentWorkflowResultData = z.infer<
+  typeof StudentWorkflowResultSchema
+>;
+export const StudentBulkApprovalResultSchema = z.object({
+  approved: z.array(z.string()),
+  skipped: z.array(z.object({ id: z.string(), reason: z.string() })),
+});
+export type StudentBulkApprovalResultData = z.infer<
+  typeof StudentBulkApprovalResultSchema
+>;
+export const StudentBulkSubmissionResultSchema = z.object({
+  submitted: z.array(z.string()),
+  skipped: z.array(z.object({ id: z.string(), reason: z.string() })),
+});
+export type StudentBulkSubmissionResultData = z.infer<
+  typeof StudentBulkSubmissionResultSchema
+>;
 
 // ---------------------------------------------------------------------------
 // Profile
@@ -412,7 +484,7 @@ export const StudentSchema = StudentSummarySchema.extend({
   nameLocal: z.string().nullable(),
   nameLocalLanguage: LocalNameLanguageEnum.nullable(),
   dateOfBirth: z.string(),
-  /** Null when the viewer lacks people.sensitive.read; "Not recorded" is also null, see `sensitiveVisible`. */
+  /** Null when the viewer lacks students.profile.view; "Not recorded" is also null, see `sensitiveVisible`. */
   religion: z.string().nullable(),
   ethnicity: z.string().nullable(),
   /** False when religion and ethnicity were withheld from this viewer. */
@@ -425,6 +497,7 @@ export const StudentSchema = StudentSummarySchema.extend({
   classLabel: z.string().nullable(),
   classHistory: z.array(ClassHistoryEntrySchema),
   statusHistory: z.array(StatusChangeSchema),
+  rejectionReason: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

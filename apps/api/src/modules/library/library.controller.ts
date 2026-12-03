@@ -28,6 +28,11 @@ import {
   WaiveFineDto,
 } from './dto/library.dto';
 import { LibraryService } from './library.service';
+import { ZodBody } from '../../common/pipes/zod-validation.pipe';
+import {
+  LibrarySettingsPatchSchema,
+  type LibrarySettingsPatchData,
+} from '@paideon/contracts';
 
 type CsvUpload = { buffer: Buffer; originalname: string };
 
@@ -37,19 +42,19 @@ export class LibraryController {
   constructor(private readonly library: LibraryService) {}
 
   // Everyone holds the Reader role, which includes searching the catalogue.
-  @RequireCapability('library.catalog.read')
+  @RequireCapability('library.catalog.search')
   @Get('books')
   listBooks(@CurrentUser() user: JwtPayload, @Query() query: BooksQueryDto) {
     return this.library.listBooks(user.schoolId, query);
   }
 
-  @RequireCapability('library.manage')
+  @RequireCapability('library.catalog.edit')
   @Post('books')
   createBook(@CurrentUser() user: JwtPayload, @Body() dto: CreateBookDto) {
     return this.library.createBook(user.schoolId, dto);
   }
 
-  @RequireCapability('library.manage')
+  @RequireCapability('library.catalog.edit')
   @Patch('books/:id')
   updateBook(
     @CurrentUser() user: JwtPayload,
@@ -59,7 +64,7 @@ export class LibraryController {
     return this.library.updateBook(user.schoolId, id, dto);
   }
 
-  @RequireCapability('library.manage')
+  @RequireCapability('library.catalog.edit')
   @Post('books/:id/copies')
   addCopy(
     @CurrentUser() user: JwtPayload,
@@ -69,7 +74,7 @@ export class LibraryController {
     return this.library.addCopy(user.schoolId, id, dto.barcode);
   }
 
-  @RequireCapability('library.manage')
+  @RequireCapability('library.catalog.edit')
   @Post('books/import')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
@@ -84,19 +89,19 @@ export class LibraryController {
     return this.library.importCsv(user.schoolId, file.buffer.toString('utf8'));
   }
 
-  @RequireCapability('library.members.read')
+  @RequireCapability('library.history.view')
   @Get('members')
   members(@CurrentUser() user: JwtPayload, @Query('search') search?: string) {
     return this.library.searchMembers(user.schoolId, search);
   }
 
-  @RequireCapability('library.members.read')
+  @RequireCapability('library.history.view')
   @Get('members/:id')
   memberDetail(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.library.memberDetail(user.schoolId, id);
   }
 
-  @RequireCapability('library.desk')
+  @RequireCapability('library.lend')
   @Post('circulation/checkout')
   checkout(@CurrentUser() user: JwtPayload, @Body() dto: CheckoutDto) {
     return this.library.checkout(
@@ -107,19 +112,19 @@ export class LibraryController {
     );
   }
 
-  @RequireCapability('library.desk')
+  @RequireCapability('library.lend')
   @Post('circulation/return')
   returnCopy(@CurrentUser() user: JwtPayload, @Body() dto: ReturnDto) {
     return this.library.returnCopy(user.schoolId, user.sub, dto.copyBarcode);
   }
 
-  @RequireCapability('library.desk')
+  @RequireCapability('library.lend')
   @Post('circulation/renew')
   renew(@CurrentUser() user: JwtPayload, @Body() dto: RenewDto) {
     return this.library.renew(user.schoolId, dto.copyBarcode);
   }
 
-  @RequireCapability('library.fines')
+  @RequireCapability('library.fine.manage')
   @Get('fines')
   unpaidFines(
     @CurrentUser() user: JwtPayload,
@@ -128,13 +133,13 @@ export class LibraryController {
     return this.library.unpaidFines(user.schoolId, memberId);
   }
 
-  @RequireCapability('library.fines')
+  @RequireCapability('library.fine.manage')
   @Patch('fines/:id/pay')
   payFine(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.library.payFine(user.schoolId, id);
   }
 
-  @RequireCapability('library.fines')
+  @RequireCapability('library.fine.manage')
   @Patch('fines/:id/waive')
   waiveFine(
     @CurrentUser() user: JwtPayload,
@@ -144,16 +149,35 @@ export class LibraryController {
     return this.library.waiveFine(user.schoolId, user.sub, id, dto.reason);
   }
 
-  @RequireCapability('library.reports')
+  @RequireCapability('library.report.view')
   @Get('reports/overdue')
   overdue(@CurrentUser() user: JwtPayload) {
     return this.library.overdue(user.schoolId);
   }
 
-  @RequireCapability('library.reports')
+  @RequireCapability('library.report.view')
   @Get('reports/stats')
   stats(@CurrentUser() user: JwtPayload) {
     return this.library.stats(user.schoolId);
+  }
+
+  @RequireCapability(
+    'library.settings.manage',
+    'library.lend',
+    'library.report.view',
+  )
+  @Get('settings')
+  settings(@CurrentUser() user: JwtPayload) {
+    return this.library.settings(user.schoolId);
+  }
+
+  @RequireCapability('library.settings.manage')
+  @Patch('settings')
+  updateSettings(
+    @CurrentUser() user: JwtPayload,
+    @ZodBody(LibrarySettingsPatchSchema) dto: LibrarySettingsPatchData,
+  ) {
+    return this.library.updateSettings(user.schoolId, dto);
   }
 }
 
@@ -162,7 +186,7 @@ export class LibraryController {
 // is what lets them ask.
 @Controller('library/me')
 @UseGuards(JwtAuthGuard, CapabilityGuard)
-@RequireCapability('library.own.read')
+@RequireCapability('library.own.use')
 export class MyLibraryController {
   constructor(private readonly library: LibraryService) {}
 

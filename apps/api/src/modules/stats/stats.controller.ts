@@ -22,7 +22,7 @@ export class StatsController {
   // person's scope (a section head sees their grades); teacher and staff
   // counts are shown to everyone who may read people.
   @Get('snapshot')
-  @RequireCapability('people.read')
+  @RequireCapability('students.profile.view')
   async snapshot(
     @CurrentUser() user: JwtPayload,
     @Grants() grants: CapabilityGrantData[],
@@ -32,7 +32,7 @@ export class StatsController {
       where: { schoolId, isCurrent: true },
       select: { id: true, label: true },
     });
-    const reach = reachFor(grants, 'people.read');
+    const reach = reachFor(grants, 'students.profile.view');
     const scope = studentScopeWhere(reach, year?.id ?? null);
     const activeStudents = {
       AND: [

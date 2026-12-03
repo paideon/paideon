@@ -61,11 +61,14 @@ describe('capabilities', () => {
 
   it('scopes the section head to one grade and the class teacher to one class', () => {
     expect(grantsForSystemRole('section-head', 'GRADE:7')).toEqual([
-      { capability: 'people.read', scope: 'GRADE:7' },
+      { capability: 'students.basic.view', scope: 'GRADE:7' },
+      { capability: 'students.profile.view', scope: 'GRADE:7' },
+      { capability: 'students.approve', scope: 'GRADE:7' },
       { capability: 'stats.view', scope: 'GRADE:7' },
     ]);
     expect(grantsForSystemRole('class-teacher', 'CLASS:abc')).toEqual([
-      { capability: 'people.read', scope: 'CLASS:abc' },
+      { capability: 'students.basic.view', scope: 'CLASS:abc' },
+      { capability: 'students.profile.view', scope: 'CLASS:abc' },
     ]);
   });
 
@@ -89,11 +92,15 @@ describe('capabilities', () => {
   it('adds roles and direct grants, adds what they imply, and drops expired grants', () => {
     const now = new Date('2030-01-01T00:00:00Z');
     const held = resolveCapabilities({
-      roles: [{ capabilities: ['library.desk'], scope: 'SCHOOL' }],
+      roles: [{ capabilities: ['library.lend'], scope: 'SCHOOL' }],
       grants: [
-        { capability: 'people.read', scope: 'GRADE:7', expiresAt: null },
         {
-          capability: 'audit.view',
+          capability: 'students.profile.view',
+          scope: 'GRADE:7',
+          expiresAt: null,
+        },
+        {
+          capability: 'admin.activity.view',
           scope: 'SCHOOL',
           expiresAt: new Date('2029-12-31T00:00:00Z'),
         },
@@ -102,26 +109,30 @@ describe('capabilities', () => {
     }).map((g) => `${g.capability}@${g.scope}`);
     expect(held).toEqual(
       expect.arrayContaining([
-        'library.desk@SCHOOL',
-        'library.catalog.read@SCHOOL',
-        'library.members.read@SCHOOL',
-        'people.read@GRADE:7',
+        'library.lend@SCHOOL',
+        'library.catalog.search@SCHOOL',
+        'library.history.view@SCHOOL',
+        'students.profile.view@GRADE:7',
       ]),
     );
-    expect(held).not.toContain('audit.view@SCHOOL');
+    expect(held).not.toContain('admin.activity.view@SCHOOL');
   });
 
   it('accepts school, grade and class scopes only', () => {
     for (const scope of ['SCHOOL', 'GRADE:7', 'CLASS:abc_1']) {
       expect(
-        CapabilityGrantSchema.safeParse({ capability: 'people.read', scope })
-          .success,
+        CapabilityGrantSchema.safeParse({
+          capability: 'students.profile.view',
+          scope,
+        }).success,
       ).toBe(true);
     }
     for (const scope of ['school', 'GRADE:', 'GRADE:100', 'CLASS:', 'ALL']) {
       expect(
-        CapabilityGrantSchema.safeParse({ capability: 'people.read', scope })
-          .success,
+        CapabilityGrantSchema.safeParse({
+          capability: 'students.profile.view',
+          scope,
+        }).success,
       ).toBe(false);
     }
     expect(

@@ -715,7 +715,7 @@ export class AccessService implements OnModuleInit {
 
   /**
    * Nobody can hand out, or take away, a capability they do not hold
-   * themselves. Only a super admin is exempt, so access.manage alone can
+   * themselves. Only a super admin is exempt, so admin.access.manage alone can
    * never be used to climb higher than you already are.
    */
   private async assertCanGive(

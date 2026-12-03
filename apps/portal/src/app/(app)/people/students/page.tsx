@@ -8,7 +8,7 @@ export const metadata = { title: 'Students · Paideon' };
 
 export default function StudentsPage() {
   return (
-    <RequireCapability capability="people.read">
+    <RequireCapability capability="students.profile.view">
       {/* The list keeps its filters in the address, which needs a Suspense boundary. */}
       <Suspense fallback={<LoadingSkeleton variant="section" />}>
         <StudentsTable />

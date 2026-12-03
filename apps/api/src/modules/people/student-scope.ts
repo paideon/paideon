@@ -4,7 +4,7 @@ import type { Prisma } from '@paideon/database/generated/client/client';
 import type { CapabilityReach } from '../access/scope';
 
 /**
- * `reach` is what the person holds for people.read (or another capability).
+ * `reach` is what the person holds for students.profile.view (or another capability).
  * School scope sees every student; GRADE:n sees students currently in grade n;
  * CLASS:id sees students enrolled in that class this academic year.
  */

@@ -10,6 +10,7 @@ import { PeopleModule } from '../modules/people/people.module';
 import { SchoolModule } from '../modules/school/school.module';
 import { StatsModule } from '../modules/stats/stats.module';
 import { StorageModule } from '../modules/storage/storage.module';
+import { CalendarModule } from '../modules/calendar/calendar.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { StorageModule } from '../modules/storage/storage.module';
     AccessModule,
     AuditModule,
     StorageModule,
+    CalendarModule,
     AuthModule,
     LibraryModule,
     MeModule,

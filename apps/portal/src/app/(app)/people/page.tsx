@@ -5,7 +5,7 @@ export const metadata = { title: 'People · Paideon' };
 
 export default function PeoplePage() {
   return (
-    <RequireCapability capability="people.read">
+    <RequireCapability capability="students.profile.view">
       <PeopleOverview />
     </RequireCapability>
   );

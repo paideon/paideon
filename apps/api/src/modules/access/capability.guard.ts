@@ -17,7 +17,7 @@ import { holds } from './scope';
 //
 // A route nobody labelled is refused: forgetting a label must never leave a
 // route open. Everyone signed in holds the Reader role, so "anyone who is
-// signed in" is spelled @RequireCapability('library.own.read') and so on.
+// signed in" is spelled @RequireCapability('library.own.use') and so on.
 @Injectable()
 export class CapabilityGuard implements CanActivate {
   constructor(

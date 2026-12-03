@@ -5,7 +5,7 @@ import { ErrorState, Grid, GridItem, Heading, StatCard } from '@paideon/ui';
 
 import { useApiResource } from '@/hooks/useApiResource';
 
-// Today at the library desk. Shown to people who hold library.desk.
+// Today at the library desk. Shown to people who hold library.lend.
 export function LibraryDeskStats() {
   const { data, error, loading, reload } = useApiResource(
     '/library/reports/stats',

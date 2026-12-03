@@ -56,7 +56,7 @@ export function StudentsTable() {
   const pathname = usePathname();
   const params = useSearchParams();
   const user = useCurrentUser();
-  const mayEdit = can(user, 'people.write');
+  const mayEdit = can(user, 'students.entry');
 
   const query = useMemo(
     () => parseStudentSearch(new URLSearchParams(params.toString())),

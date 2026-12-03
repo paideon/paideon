@@ -13,7 +13,7 @@ export default async function StudentPage({
 }) {
   const { id } = await params;
   return (
-    <RequireCapability capability="people.read">
+    <RequireCapability capability="students.profile.view">
       <Suspense fallback={<LoadingSkeleton variant="section" />}>
         <StudentProfile id={id} />
       </Suspense>

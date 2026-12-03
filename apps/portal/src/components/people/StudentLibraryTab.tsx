@@ -8,7 +8,7 @@ import { MyLoansTable } from '@/components/library/MyLoansTable';
 import { useApiResource } from '@/hooks/useApiResource';
 import { formatLKR } from '@/lib/format';
 
-// What one student has borrowed. Needs library.members.read.
+// What one student has borrowed. Needs library.history.view.
 export function StudentLibraryTab({ studentId }: { studentId: string }) {
   const { data, error, loading, reload } = useApiResource(
     `/people/students/${encodeURIComponent(studentId)}/library`,

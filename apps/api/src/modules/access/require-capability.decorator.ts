@@ -9,7 +9,7 @@ export const REQUIRED_CAPABILITIES_KEY = 'requiredCapabilities';
  * (see scope.ts). Use together with JwtAuthGuard and CapabilityGuard:
  *
  *   @UseGuards(JwtAuthGuard, CapabilityGuard)
- *   @RequireCapability('people.read')
+ *   @RequireCapability('students.profile.view')
  */
 export const RequireCapability = (...capabilities: CapabilityEnumData[]) =>
   SetMetadata(REQUIRED_CAPABILITIES_KEY, capabilities);

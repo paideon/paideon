@@ -95,7 +95,7 @@ describe('navFor', () => {
 
   it('follows capabilities, not roles', () => {
     const onlyFines = {
-      capabilities: [{ capability: 'library.members.read', scope: 'SCHOOL' }],
+      capabilities: [{ capability: 'library.history.view', scope: 'SCHOOL' }],
     };
     expect(hrefs(onlyFines as never)).toContain('/library');
     expect(hrefs(onlyFines as never)).toContain('/library/members');
