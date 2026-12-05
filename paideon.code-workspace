@@ -57,5 +57,6 @@
       "**/prisma/migrations": true,
       "**/pnpm-lock.yaml": true,
     },
+    "liveServer.settings.multiRootWorkspaceName": "ROOT",
   },
 }
