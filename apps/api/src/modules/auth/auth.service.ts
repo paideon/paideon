@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -73,29 +72,12 @@ export class AuthService {
 
     if (!user) return this.rejectLogin(dto.identifier, context);
 
-    if (user.status === 'PENDING') {
-      return this.rejectLogin(
-        dto.identifier,
-        context,
-        new ForbiddenException({
-          message: 'Account not activated. Check your email.',
-          code: 'EMAIL_NOT_VERIFIED',
-        }),
-      );
-    }
-
-    if (user.status === 'SUSPENDED') {
-      return this.rejectLogin(
-        dto.identifier,
-        context,
-        new ForbiddenException({
-          message: 'Account suspended. Contact your administrator.',
-          code: 'ACCOUNT_SUSPENDED',
-        }),
-      );
-    }
-
-    if (user.status === 'GRADUATED' || user.status === 'INACTIVE') {
+    if (
+      user.status === 'PENDING' ||
+      user.status === 'SUSPENDED' ||
+      user.status === 'GRADUATED' ||
+      user.status === 'INACTIVE'
+    ) {
       return this.rejectLogin(dto.identifier, context);
     }
 
@@ -261,14 +243,20 @@ export class AuthService {
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    // FIX 4: emailVerificationToken requires email field in our schema.
-    await this.prisma.emailVerificationToken.create({
-      data: {
-        userId: user.id,
-        email: user.email,
-        tokenHash,
-        expiresAt,
-      },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.emailVerificationToken.updateMany({
+        where: { userId: user.id, verifiedAt: null },
+        data: { verifiedAt: now },
+      });
+      await tx.emailVerificationToken.create({
+        data: {
+          userId: user.id,
+          email: user.email,
+          tokenHash,
+          expiresAt,
+        },
+      });
     });
 
     // TODO: deliver through the email service without logging the token.
@@ -358,14 +346,21 @@ export class AuthService {
 
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const now = new Date();
 
-    await this.prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        tokenHash,
-        expiresAt,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
     });
 
     // TODO: deliver through the email service without logging the token.
