@@ -3,6 +3,10 @@
 Paideon is a school management system. The repository is a pnpm/Nx monorepo
 containing the API, portal, and shared packages.
 
+See [PROJECT_CHECKLIST.md](./PROJECT_CHECKLIST.md) for the initial engineering
+inventory and completion tracker. Product behavior is defined by the notes in
+`../SMS/`.
+
 ## Requirements
 
 - Node.js 24.9 or later
