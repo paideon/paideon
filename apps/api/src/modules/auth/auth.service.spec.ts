@@ -1,10 +1,22 @@
 import { AuthService } from './auth.service';
 
 describe('AuthService token handling', () => {
+  const transactionClient = {
+    emailVerificationToken: {
+      create: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    passwordResetToken: {
+      create: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
   const prisma = {
     user: { findFirst: jest.fn() },
-    emailVerificationToken: { create: jest.fn() },
-    passwordResetToken: { create: jest.fn() },
+    $transaction: jest.fn(
+      (operation: (tx: typeof transactionClient) => Promise<unknown>) =>
+        operation(transactionClient),
+    ),
   };
 
   let service: AuthService;
