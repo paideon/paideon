@@ -8,7 +8,7 @@ export const metadata = { title: 'Back soon · Paideon' };
 export default function MaintenancePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-space-6 bg-surface-canopy p-space-6 text-center">
-      <div className="w-32">
+      <div className="w-size-32">
         <BrandMark />
       </div>
       <Heading as="h1" level="h2">
