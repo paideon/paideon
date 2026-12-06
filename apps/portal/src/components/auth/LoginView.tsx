@@ -25,12 +25,10 @@ export function LoginView() {
     params.get('mode') === 'activate' ? 'activate' : 'login',
   );
   const [activationEmail, setActivationEmail] = useState('');
-  const [pendingNotice, setPendingNotice] = useState(false);
   const justReset = params.get('reset') === '1';
 
-  function showActivation(email = '', fromLoginAttempt = false) {
+  function showActivation(email = '') {
     setActivationEmail(email);
-    setPendingNotice(fromLoginAttempt);
     setMode('activate');
   }
 
@@ -43,11 +41,7 @@ export function LoginView() {
         {redirect}
         <AuthShell
           title="Activate your account"
-          subtitle={
-            pendingNotice
-              ? "Your account hasn't been activated yet. Enter your school email and we'll send you an activation link."
-              : "Enter your school email and we'll send you a link to set your password."
-          }
+          subtitle="Enter your school email and we'll send you a link to set your password."
           tagline={SCHOOL}
           footer={
             <Text variant="body-sm" color="muted">
@@ -95,10 +89,7 @@ export function LoginView() {
             Your password was changed. Log in with your new password.
           </Alert>
         )}
-        <LoginForm
-          next={next}
-          onNeedsActivation={(email) => showActivation(email, true)}
-        />
+        <LoginForm next={next} />
       </AuthShell>
     </>
   );

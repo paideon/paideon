@@ -20,13 +20,11 @@ type LoginResponse = {
 };
 
 type Props = {
-  /** Called when the account exists but has not been activated yet. */
-  onNeedsActivation: (email: string) => void;
   /** Page the person was heading to before being sent to sign in (from ?next=). */
   next?: string | null;
 };
 
-export function LoginForm({ onNeedsActivation, next }: Props) {
+export function LoginForm({ next }: Props) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -62,9 +60,7 @@ export function LoginForm({ onNeedsActivation, next }: Props) {
       router.replace(postLoginPath(user, next)); // stay in the loading state while navigating
     } catch (cause) {
       setLoading(false);
-      if (cause instanceof ApiError && cause.code === 'EMAIL_NOT_VERIFIED') {
-        onNeedsActivation(identifier.includes('@') ? identifier.trim() : '');
-      } else if (cause instanceof ApiError && cause.status === 429) {
+      if (cause instanceof ApiError && cause.status === 429) {
         setFormError('Too many attempts. Please wait a minute and try again.');
       } else if (cause instanceof ApiError) {
         setFormError(cause.message);
