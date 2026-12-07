@@ -1,6 +1,6 @@
 {
   "name": "paideon",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "license": "MIT",
   "private": true,
   "packageManager": "pnpm@11.28.5",
@@ -20,7 +20,8 @@
     "db:migrate": "pnpm --filter @paideon/database migrate",
     "db:seed": "pnpm --filter @paideon/database exec prisma db seed",
     "db:studio": "pnpm --filter @paideon/database studio",
-    "smoke:library": "node --env-file=.env scripts/library-smoke.mjs"
+    "db:reset": "pnpm --filter @paideon/database reset",
+    "db:push": "pnpm --filter @paideon/database push"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

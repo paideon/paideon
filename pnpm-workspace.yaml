@@ -4,18 +4,18 @@ packages:
   - 'tooling/*'
 
 allowBuilds:
-  '@prisma/client': true
-  prisma: true
-  '@prisma/engines': true
-  '@swc/core': true
-  '@nestjs/core': true
-  '@parcel/watcher': true
-  esbuild: true
-  less: true
-  nx: true
-  sharp: true
-  unrs-resolver: true
+  '@prisma/client': true # Client generation / setup hooks
+  prisma: true # CLI / schema tooling hooks
+  '@prisma/engines': true # Native query/migration binaries
+  '@swc/core': true # Native SWC compiler binary
+  '@nestjs/core': true # Nest application runtime hooks
+  '@parcel/watcher': true # Native filesystem watcher
+  esbuild: true # Native bundler binary
+  less: true # Less stylesheet tooling hooks
+  nx: true # Workspace daemon / native bindings
+  sharp: true # libvips native image bindings
+  unrs-resolver: true # Native module resolver
 
 overrides:
-  proxy-addr: 2.0.8
-  websocket-driver: 0.7.5
+  proxy-addr: 2.0.8 # Temporary pin — re-verify on Express/framework bumps
+  websocket-driver: 0.7.5 # Temporary pin — re-verify on WS/client bumps
