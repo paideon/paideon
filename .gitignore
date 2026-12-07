@@ -67,3 +67,6 @@ out
 .claude/
 .windsurf/
 skills-lock.json
+
+# SWC cache
+.swc/
