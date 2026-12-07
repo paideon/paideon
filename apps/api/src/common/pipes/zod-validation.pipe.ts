@@ -1,8 +1,4 @@
-// zod-validation.pipe.ts
-//
 // Validates a request body with a Zod schema from @paideon/contracts.
-// The auth endpoints use this instead of class-validator DTO classes,
-// so the API and the portal run the exact same rules.
 //
 // Usage in a controller:
 //   @Post('login')

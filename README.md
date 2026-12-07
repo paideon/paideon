@@ -71,19 +71,6 @@ The API listens on port `3001` with routes under `/api`; the portal listens on
 port `3000`. Set `PORT`, `PORTAL_URL`, and `NEXT_PUBLIC_API_URL` in `.env` if
 you need different local addresses.
 
-## Library smoke test
-
-The smoke test requires a running API, local PostgreSQL, and prepared test
-records. Set `LIBRARIAN_EMAIL` and `LIBRARIAN_PASSWORD` in `.env` for a local
-test account, then run:
-
-```sh
-pnpm smoke:library
-```
-
-The script has no default password and must only be run against local test
-data.
-
 ## Checks
 
 ```sh
