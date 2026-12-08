@@ -2,7 +2,9 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { apiFetch } from '@/lib/api';
+import { can } from '@/lib/capabilities';
 import { ROUTES } from '@/lib/routes';
 
 type MemberSummary = {
@@ -11,7 +13,7 @@ type MemberSummary = {
   firstName: string;
   lastName: string;
   cardNumber: string;
-  role: string;
+  kind: string;
   status: string;
 };
 type Fine = {
@@ -31,6 +33,7 @@ type MemberDetail = MemberSummary & {
 };
 
 export default function MembersPage() {
+  const mayManageFines = can(useCurrentUser(), 'library.fine.manage');
   const [search, setSearch] = useState('');
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [member, setMember] = useState<MemberDetail | null>(null);
@@ -142,7 +145,7 @@ export default function MembersPage() {
             {member.firstName} {member.lastName} — {member.cardNumber}
           </h2>
           <p>
-            {member.email} · {member.paideonId} · {member.role} ·{' '}
+            {member.email} · {member.paideonId} · {member.kind} ·{' '}
             {member.status}
           </p>
           <div>
@@ -173,28 +176,32 @@ export default function MembersPage() {
                   >
                     Rs {Number(fine.amountLKR).toFixed(2)} —{' '}
                     {fine.daysOverdue ?? 0} overdue days
-                    <button
-                      className="rounded border px-2 py-1"
-                      onClick={() => fineAction(fine.id, 'pay')}
-                      type="button"
-                    >
-                      Mark paid
-                    </button>
-                    <input
-                      className="rounded border p-1"
-                      aria-label="Waiver reason"
-                      placeholder="Waiver reason"
-                      value={reason}
-                      onChange={(event) => setReason(event.target.value)}
-                    />
-                    <button
-                      className="rounded border px-2 py-1"
-                      disabled={!reason.trim()}
-                      onClick={() => fineAction(fine.id, 'waive')}
-                      type="button"
-                    >
-                      Waive
-                    </button>
+                    {mayManageFines && (
+                      <>
+                        <button
+                          className="rounded border px-2 py-1"
+                          onClick={() => fineAction(fine.id, 'pay')}
+                          type="button"
+                        >
+                          Mark paid
+                        </button>
+                        <input
+                          className="rounded border p-1"
+                          aria-label="Waiver reason"
+                          placeholder="Waiver reason"
+                          value={reason}
+                          onChange={(event) => setReason(event.target.value)}
+                        />
+                        <button
+                          className="rounded border px-2 py-1"
+                          disabled={!reason.trim()}
+                          onClick={() => fineAction(fine.id, 'waive')}
+                          type="button"
+                        >
+                          Waive
+                        </button>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
