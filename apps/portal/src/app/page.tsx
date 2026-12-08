@@ -1,17 +1,19 @@
-import { BrandMark, ButtonLink, Heading, InlineLink, Text } from '@paideon/ui';
+import { BrandMark, Heading, InlineLink, Text } from '@paideon/ui';
 
-import { SessionRedirect } from '@/components/common/SessionRedirect';
+import { LandingAction } from '@/components/common/LandingAction';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata = { title: 'Paideon' };
 
 // Public landing page. Anyone can see it; someone who is already signed in
-// is sent straight on to /home.
+// can continue to /home from the landing action.
+
 export default function LandingPage() {
+  const schoolName =
+    process.env.NEXT_PUBLIC_PAIDEON_SCHOOL_NAME ?? 'Paideon School';
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-between bg-surface-canopy p-space-6">
-      <SessionRedirect to={ROUTES.home} />
-
       <div className="flex flex-1 flex-col items-center justify-center gap-space-6 text-center">
         <div className="w-40">
           <BrandMark />
@@ -20,14 +22,12 @@ export default function LandingPage() {
           <Heading as="h1" level="h1">
             Paideon
           </Heading>
-          <Text color="muted">C.W.W. Kannangara Central College</Text>
+          <Text color="muted">{schoolName}</Text>
         </div>
         <Text className="max-w-prose">
           Your school&apos;s records, library and everyday tools in one place.
         </Text>
-        <ButtonLink href={ROUTES.login} size="lg">
-          Sign in
-        </ButtonLink>
+        <LandingAction />
       </div>
 
       <footer>

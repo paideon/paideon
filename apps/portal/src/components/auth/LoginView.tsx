@@ -12,7 +12,7 @@ import { LoginForm } from './LoginForm';
 
 type Mode = 'login' | 'activate';
 
-const SCHOOL = 'C.W.W. Kannangara Central College';
+const SCHOOL = process.env.NEXT_PUBLIC_PAIDEON_SCHOOL_NAME ?? 'Paideon School';
 
 /**
  * Reads the URL: ?next= (where to go after signing in), ?mode=activate (open

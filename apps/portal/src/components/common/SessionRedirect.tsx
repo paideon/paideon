@@ -9,6 +9,7 @@ import { fetchCurrentUser } from '@/lib/api';
  * Renders nothing. If the visitor already has a session, sends them on to
  * `to`. Anonymous visitors stay where they are (no redirect to /login).
  */
+
 export function SessionRedirect({ to }: { to: string }) {
   const router = useRouter();
 
