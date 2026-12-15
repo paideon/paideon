@@ -30,6 +30,8 @@ export interface SidebarProps {
   /** Called after a link is chosen; the mobile drawer uses it to close. */
   onNavigate?: () => void;
   ariaLabel?: string;
+  /** Icons only. Labels stay available to screen readers. */
+  collapsed?: boolean;
   className?: string;
 }
 
@@ -56,6 +58,7 @@ export function Sidebar({
   footer,
   onNavigate,
   ariaLabel = 'Main navigation',
+  collapsed = false,
   className,
 }: SidebarProps) {
   const pathname = usePathname();
@@ -64,7 +67,7 @@ export function Sidebar({
   return (
     <div
       className={cn(
-        'flex h-full flex-col bg-surface-elevated text-text-primary',
+        'flex h-full flex-col bg-surface-default text-text-primary',
         className,
       )}
     >
@@ -86,7 +89,10 @@ export function Sidebar({
           >
             <h2
               id={`sidebar-group-${group.id}`}
-              className="px-space-3 pb-space-1 font-body text-label-sm uppercase tracking-label-sm text-text-muted"
+              className={cn(
+                'px-space-3 pb-space-1 font-body text-body-sm font-semibold text-text-muted',
+                collapsed && 'sr-only',
+              )}
             >
               {group.label}
             </h2>
@@ -98,20 +104,24 @@ export function Sidebar({
                     <Link
                       href={item.href}
                       onClick={onNavigate}
+                      title={collapsed ? item.label : undefined}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'flex items-center gap-space-3 rounded-sm border-l-2 px-space-3 py-space-2 font-body text-body-sm',
+                        'flex min-h-[44px] items-center gap-space-3 rounded-sm px-space-3 py-space-2 font-body text-body-sm',
+                        collapsed && 'justify-center',
                         'transition-colors duration-fast ease-snap motion-reduce:transition-none',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-base',
                         isActive
-                          ? 'border-gold-base bg-surface-active text-text-primary'
-                          : 'border-transparent text-text-muted hover:bg-surface-hover hover:text-text-primary',
+                          ? 'bg-green-base font-semibold text-text-inverse'
+                          : 'text-text-muted hover:bg-surface-hover hover:text-text-primary',
                       )}
                     >
                       {item.icon && (
                         <Icon name={item.icon} size="xs" aria-hidden="true" />
                       )}
-                      <span>{item.label}</span>
+                      <span className={cn(collapsed && 'sr-only')}>
+                        {item.label}
+                      </span>
                     </Link>
                   </li>
                 );

@@ -7,6 +7,9 @@ export interface TopbarProps {
   /** Opens the mobile drawer. The menu button is hidden from `lg` up. */
   onMenuClick?: () => void;
   menuLabel?: string;
+  /** Desktop sidebar state and switch. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   /** Left side, next to the menu button: normally the breadcrumbs. */
   start?: ReactNode;
   /** Right side: theme toggle, user menu. */
@@ -18,11 +21,13 @@ export interface TopbarProps {
 export function Topbar({
   onMenuClick,
   menuLabel = 'Open menu',
+  collapsed = false,
+  onToggleCollapse,
   start,
   end,
 }: TopbarProps) {
   return (
-    <header className="sticky top-0 z-raised flex h-size-14 items-center gap-space-3 border-b border-border-light bg-surface-elevated px-space-4">
+    <header className="sticky top-0 z-raised flex print:hidden h-size-14 items-center gap-space-3 border-b border-border-light bg-surface-elevated px-space-4">
       {onMenuClick && (
         <Button
           variant="ghost"
@@ -32,6 +37,18 @@ export function Topbar({
           className="lg:hidden"
         >
           <Icon name="menu" size="sm" />
+        </Button>
+      )}
+      {onToggleCollapse && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          className="hidden lg:inline-flex"
+        >
+          <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size="sm" />
         </Button>
       )}
       <div className="min-w-0 flex-1">{start}</div>
