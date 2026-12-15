@@ -4,14 +4,10 @@
 // that meaning lives in semantic/ (light) and themes/dark.ts (dark), which
 // pick steps from these ramps. Change a hue here and both themes follow.
 //
-// Design direction (Paideon = school MANAGEMENT system, not a marketing site):
-//   - Brand stays forest green + gold (heritage, school identity).
-//   - Surfaces are a clean, slightly green-tinted off-white instead of warm
-//     parchment, so tables, forms and status colours stay legible all day.
-//   - Gold is an accent. Its light-theme steps are deliberately dark enough
-//     to be read as TEXT (ghost/outline/link buttons use it as text colour).
-//   - Every text/background pairing used by @paideon/ui is checked for
-//     WCAG AA in both themes (see scripts/audit-contrast.js).
+// Design direction: black and white chrome. Colour carries meaning only
+// (status, module tint). Ramp and token names are historical: `forest` and
+// `night` are the neutrals, `green` is the primary action, `gold` is accent ink.
+// Every text/background pairing is checked by scripts/audit-contrast.js.
 
 /** Hex + alpha → rgba() string. Used by the semantic layers for tints. */
 export function withAlpha(hex: string, alpha: number): string {
@@ -23,61 +19,61 @@ export function withAlpha(hex: string, alpha: number): string {
 export const primitives = {
   // Green-tinted neutrals for the LIGHT theme. Runs light → dark.
   forest: {
-    50: '#F6F8F6', // page floor
-    100: '#EEF2EF', // default tinted surface
-    200: '#E2E9E4', // recessed / "deep" panel
-    300: '#DBEBE0', // pale mint accent surface
-    400: '#B6C5BB', // soft borders, disabled fills
-    500: '#8D9F94', // mid neutral
-    600: '#4C6054', // tertiary text (AA on every light surface)
-    700: '#3F5247', // secondary text
-    800: '#143826', // headings — deep forest
-    900: '#121D17', // ink: primary text
+    50: '#FFFFFF', // page floor
+    100: '#F5F5F4', // default tinted surface
+    200: '#EBEBE9', // recessed / "deep" panel
+    300: '#EEEEEC', // pale mint accent surface
+    400: '#C9C9C5', // soft borders, disabled fills
+    500: '#92928E', // mid neutral
+    600: '#5F5F5C', // tertiary text (AA on every light surface)
+    700: '#4A4A47', // secondary text
+    800: '#1C1C1B', // headings — deep forest
+    900: '#141414', // ink: primary text
   },
 
   // Green-tinted neutrals for the DARK theme surfaces. Runs dark → lighter.
   night: {
-    950: '#0A100D', // recessed
-    900: '#0E1613', // page floor
-    850: '#131D18', // default surface
-    800: '#18241E', // raised surface (cards, inputs)
-    750: '#1D2C25', // hover
-    700: '#24352C', // pressed / active
-    canopy: '#15291F', // deep-green accent surface
+    950: '#0A0A0A', // recessed
+    900: '#101010', // page floor
+    850: '#1A1A1A', // default surface
+    800: '#1C1C1C', // raised surface (cards, inputs)
+    750: '#262626', // hover
+    700: '#303030', // pressed / active
+    canopy: '#222222', // deep-green accent surface
   },
 
   // Light neutrals used for text and hairlines on the DARK theme.
   mist: {
-    50: '#F6F8F6',
-    100: '#F2F7F3',
-    200: '#E8EEEA',
-    300: '#CDE0D5',
-    400: '#B4C3BA',
-    500: '#93A69B',
+    50: '#FAFAF9',
+    100: '#F6F6F4',
+    200: '#F2F2F0',
+    300: '#D6D6D2',
+    400: '#B8B8B4',
+    500: '#9A9A96',
   },
 
   // Brand green. 700 is the light-theme brand colour, 400 the dark-theme one.
   green: {
-    100: '#CFE5D8',
-    300: '#7AD0A2',
-    400: '#5BBE8B',
-    600: '#237448',
-    700: '#1B5E3C',
-    800: '#154A30', // solid brand panels (light theme)
-    900: '#1F3A2C', // solid brand panels (dark theme)
+    100: '#E7E7E4',
+    300: '#DCDCDA',
+    400: '#F2F2F0',
+    600: '#2C2C2A',
+    700: '#141414',
+    800: '#141414', // solid brand panels (light theme)
+    900: '#262626', // solid brand panels (dark theme)
   },
 
   // Accent gold. 600–800 read as text on light surfaces; 300–100 on dark.
   gold: {
-    50: '#F7ECCB',
-    100: '#F7DA9B',
-    200: '#F0C975',
-    300: '#E2B457',
-    400: '#C9973A', // vivid decorative gold — NOT for text
-    600: '#85610E',
-    700: '#6B4F08',
-    800: '#543E06',
-    900: '#3A2F12',
+    50: '#EEEEEC',
+    100: '#FFFFFF',
+    200: '#E5E5E3',
+    300: '#D6D6D2',
+    400: '#A8A8A4', // vivid decorative gold — NOT for text
+    600: '#3D3D3B',
+    700: '#2C2C2A',
+    800: '#141414',
+    900: '#2E2E2E',
   },
 
   // Status hues. 700 = light theme, 300 = dark theme.

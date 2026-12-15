@@ -19,7 +19,7 @@ export const brandColors = {
     active: gold[800],
     // Vivid gold for crests/eyebrows/icons on surface.brand. Never on light surfaces.
     'on-brand': gold[300],
-    glow: 'rgba(201, 151, 58, 0.32)',
+    glow: 'rgba(20, 20, 20, 0.16)',
   },
 } as const;
 

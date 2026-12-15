@@ -34,7 +34,7 @@ export const darkTheme: Theme = {
     hover: gold[200],
     active: gold[100],
     'on-brand': gold[300],
-    glow: 'rgba(226, 180, 87, 0.3)',
+    glow: 'rgba(242, 242, 240, 0.22)',
   },
   surface: {
     base: night[900],

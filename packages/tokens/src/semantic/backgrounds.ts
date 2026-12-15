@@ -19,7 +19,7 @@ export const surface = {
   'glass-card': 'rgba(255, 255, 255, 0.7)',
   brand: primitives.green[800], // solid brand panel: pair with text.on-brand + gold.on-brand
   inverse: f[900], // dark surface for tooltips/banners (pair with text.inverse)
-  hover: '#E8EEEA',
+  hover: '#EDEDEB',
   active: f[200],
   disabled: f[100],
 } as const;
