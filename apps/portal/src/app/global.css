@@ -5,12 +5,28 @@
 
 @tailwind utilities;
 
+:root {
+  --font-body: var(--font-dm-sans);
+  --font-display: var(--font-dm-sans);
+
+  /* Module tints: card and icon backgrounds only. */
+  --tint-people: #f6c9c9;
+  --tint-services: #c4f0db;
+  --tint-management: #e7e7e4;
+}
+
+[data-theme='dark'] {
+  --tint-people: rgba(246, 201, 201, 0.18);
+  --tint-services: rgba(196, 240, 219, 0.18);
+  --tint-management: rgba(231, 231, 228, 0.18);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
     min-height: 100%;
-    background: var(--bg-gradient-radial-canopy);
+    background: var(--color-surface-base);
   }
 
   body {
@@ -18,7 +34,7 @@
     line-height: 1.6;
     margin: 0;
     min-height: 100vh;
-    background: var(--color-surface-glass);
+    background: var(--color-surface-base);
     color: var(--color-text-primary);
   }
 
@@ -37,7 +53,7 @@
 
   p {
     color: var(--color-text-muted);
-    font-weight: 300;
+    font-weight: 400;
     line-height: 1.8;
   }
 
