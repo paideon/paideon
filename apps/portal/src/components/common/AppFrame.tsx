@@ -67,20 +67,36 @@ export function AppFrame({ children }: { children: ReactNode }) {
   if (!user) return <LoadingScreen />;
 
   const { groups } = navFor(user);
+  // Phone bar: the main places this person may open, in this order.
+  const items = groups.flatMap((group) => group.items);
+  const bottomNav = [
+    ROUTES.home,
+    ROUTES.library,
+    ROUTES.students,
+    ROUTES.account,
+  ]
+    .flatMap((href) => items.filter((item) => item.href === href))
+    .slice(0, 3);
 
   return (
     <CurrentUserProvider user={user}>
       <AppShell
-        sidebar={({ onNavigate }) => (
+        bottomNav={bottomNav}
+        sidebar={({ onNavigate, collapsed }) => (
           <Sidebar
             groups={groups}
             onNavigate={onNavigate}
+            collapsed={collapsed}
             brand={
               <>
                 <div className="w-size-10">
                   <BrandMark />
                 </div>
-                <span className="font-display text-h5">Paideon</span>
+                <span
+                  className={collapsed ? 'sr-only' : 'font-display text-h5'}
+                >
+                  Paideon
+                </span>
               </>
             }
           />
