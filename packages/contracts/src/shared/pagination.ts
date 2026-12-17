@@ -1,12 +1,12 @@
-// Shared list contracts: the page query every list endpoint accepts, and the
-// envelope every list endpoint returns.
+// Every list accepts page, pageSize, q and sort, and returns items, page,
+// pageSize and total (API conventions).
 
 import { z } from 'zod';
 
 export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 25;
 
-export const PaginationQuerySchema = z.object({
+export const ListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce
     .number()
@@ -14,32 +14,27 @@ export const PaginationQuerySchema = z.object({
     .min(1)
     .max(MAX_PAGE_SIZE)
     .default(DEFAULT_PAGE_SIZE),
+  q: z.string().trim().max(200).optional(),
+  /** A field name; a leading "-" sorts downwards. */
+  sort: z
+    .string()
+    .regex(/^-?[a-zA-Z][a-zA-Z0-9.]*$/)
+    .max(60)
+    .optional(),
 });
 
-export type PaginationQueryData = z.infer<typeof PaginationQuerySchema>;
+export type ListQuery = z.infer<typeof ListQuerySchema>;
 
-export const SORT_DIRECTION_VALUES = ['asc', 'desc'] as const;
-export const SortDirectionEnum = z.enum(SORT_DIRECTION_VALUES);
-export type SortDirectionData = z.infer<typeof SortDirectionEnum>;
-
-/** Wraps an item schema in the list envelope. */
 export function paginated<T extends z.ZodTypeAny>(item: T) {
   return z.object({
     items: z.array(item),
-    total: z.number().int().nonnegative(),
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
+    total: z.number().int().nonnegative(),
   });
 }
 
-export type PaginatedData<T> = {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-};
-
-/** Query-string booleans arrive as the text "true" / "false". */
+/** Query-string booleans arrive as the text "true" or "false". */
 export const queryBoolean = z
   .union([z.boolean(), z.enum(['true', 'false'])])
   .transform((value) => value === true || value === 'true');
