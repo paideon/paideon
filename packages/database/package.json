@@ -35,7 +35,7 @@
       "generate": {
         "cache": true,
         "inputs": [
-          "{projectRoot}/prisma/schema.prisma",
+          "{projectRoot}/prisma/schema/*.prisma",
           "{projectRoot}/prisma.config.ts"
         ],
         "outputs": [
