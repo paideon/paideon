@@ -1,0 +1,361 @@
+import { endpoint } from '../../shared/endpoint.ts';
+import { ListQuerySchema } from '../../shared/pagination.ts';
+import * as D from './documents.ts';
+import * as L from './lifecycle.ts';
+import * as R from './records.ts';
+
+const photoUpload = {
+  field: 'file',
+  maxBytes: R.STUDENT_PHOTO_MAX_BYTES,
+  mimeTypes: R.STUDENT_PHOTO_MIME_TYPES,
+};
+
+export const studentsEndpoints = {
+  listStudents: endpoint({
+    method: 'GET',
+    path: '/students',
+    capabilities: ['students.basic.view', 'students.profile.view'],
+    query: R.StudentQuerySchema,
+    response: R.StudentListSchema,
+  }),
+  getStudent: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}',
+    capabilities: [
+      'students.basic.view',
+      'students.profile.view',
+      'students.own.view',
+      'students.alumni.view',
+    ],
+    response: R.StudentSchema,
+  }),
+  getMyStudentRecord: endpoint({
+    method: 'GET',
+    path: '/students/me',
+    capabilities: ['students.own.view'],
+    response: R.StudentSchema,
+  }),
+  getStudentHistory: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}/history',
+    capabilities: ['students.profile.view', 'students.own.view'],
+    response: L.StudentHistorySchema,
+  }),
+  exportStudents: endpoint({
+    method: 'GET',
+    path: '/students/export',
+    capabilities: ['students.export'],
+    query: R.StudentExportQuerySchema,
+    response: null,
+    download: true,
+  }),
+
+  createStudent: endpoint({
+    method: 'POST',
+    path: '/students',
+    capabilities: ['students.entry'],
+    body: R.CreateStudentSchema,
+    response: R.CreateStudentResultSchema,
+  }),
+  updateStudent: endpoint({
+    method: 'PATCH',
+    path: '/students/{studentId}',
+    capabilities: [
+      'students.entry',
+      'students.edit',
+      'students.alumni.correct',
+    ],
+    body: R.UpdateStudentSchema,
+    response: R.StudentSaveResultSchema,
+  }),
+  setStudentPhoto: endpoint({
+    method: 'PUT',
+    path: '/students/{studentId}/photo',
+    capabilities: [
+      'students.entry',
+      'students.edit',
+      'students.alumni.correct',
+    ],
+    body: R.StudentPhotoSchema,
+    upload: photoUpload,
+    response: R.StudentSaveResultSchema,
+  }),
+  discardStudent: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/discard',
+    capabilities: ['students.discard'],
+    response: null,
+  }),
+  uploadStudentImport: endpoint({
+    method: 'POST',
+    path: '/students/imports',
+    capabilities: ['students.import'],
+    upload: {
+      field: 'file',
+      maxBytes: R.STUDENT_IMPORT_MAX_BYTES,
+      mimeTypes: R.STUDENT_IMPORT_MIME_TYPES,
+    },
+    response: R.StudentImportSchema,
+  }),
+  confirmStudentImport: endpoint({
+    method: 'POST',
+    path: '/students/imports/{importId}/confirm',
+    capabilities: ['students.import'],
+    response: R.StudentImportSchema,
+  }),
+  // The limits apply to each file; a file that breaks them is listed as unused.
+  uploadStudentPhotoBatch: endpoint({
+    method: 'POST',
+    path: '/students/photo-batches',
+    capabilities: ['students.entry', 'students.edit'],
+    upload: { ...photoUpload, field: 'files', multiple: true },
+    response: R.StudentPhotoBatchSchema,
+  }),
+  confirmStudentPhotoBatch: endpoint({
+    method: 'POST',
+    path: '/students/photo-batches/{batchId}/confirm',
+    capabilities: ['students.entry', 'students.edit'],
+    body: R.ConfirmStudentPhotoBatchSchema,
+    response: R.StudentPhotoBatchResultSchema,
+  }),
+
+  submitStudent: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/submit',
+    capabilities: ['students.entry'],
+    body: R.StudentVersionSchema,
+    response: R.StudentSchema,
+  }),
+  submitStudents: endpoint({
+    method: 'POST',
+    path: '/students/submissions',
+    capabilities: ['students.entry'],
+    body: R.StudentBulkSchema,
+    response: R.StudentBulkResultSchema,
+  }),
+  listStudentApprovals: endpoint({
+    method: 'GET',
+    path: '/students/approvals',
+    capabilities: ['students.approve'],
+    query: ListQuerySchema,
+    response: R.StudentApprovalListSchema,
+  }),
+  approveStudents: endpoint({
+    method: 'POST',
+    path: '/students/approvals',
+    capabilities: ['students.approve'],
+    body: R.StudentBulkSchema,
+    response: R.StudentBulkResultSchema,
+  }),
+  approveStudent: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/approve',
+    capabilities: ['students.approve'],
+    body: R.StudentVersionSchema,
+    response: R.StudentSchema,
+  }),
+  rejectStudent: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/reject',
+    capabilities: ['students.approve'],
+    body: R.StudentRejectSchema,
+    response: R.StudentSchema,
+  }),
+  listStudentChangeRequests: endpoint({
+    method: 'GET',
+    path: '/students/change-requests',
+    capabilities: ['students.approve', 'students.entry'],
+    query: R.StudentChangeRequestQuerySchema,
+    response: R.StudentChangeRequestListSchema,
+  }),
+  approveStudentChangeRequest: endpoint({
+    method: 'POST',
+    path: '/students/change-requests/{requestId}/approve',
+    capabilities: ['students.approve'],
+    response: R.StudentChangeRequestSchema,
+  }),
+  rejectStudentChangeRequest: endpoint({
+    method: 'POST',
+    path: '/students/change-requests/{requestId}/reject',
+    capabilities: ['students.approve'],
+    body: R.StudentRejectSchema,
+    response: R.StudentChangeRequestSchema,
+  }),
+
+  listStudentDocuments: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}/documents',
+    capabilities: ['students.documents.view'],
+    query: D.StudentDocumentQuerySchema,
+    response: D.StudentDocumentListSchema,
+  }),
+  downloadStudentDocument: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}/documents/{documentId}',
+    capabilities: ['students.documents.view'],
+    response: null,
+    download: true,
+  }),
+  uploadStudentDocument: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/documents',
+    capabilities: ['students.documents.manage'],
+    body: D.UploadStudentDocumentSchema,
+    upload: {
+      field: 'file',
+      maxBytes: D.STUDENT_DOCUMENT_MAX_BYTES,
+      mimeTypes: D.STUDENT_DOCUMENT_MIME_TYPES,
+    },
+    response: D.StudentDocumentSchema,
+  }),
+  removeStudentDocument: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/documents/{documentId}/remove',
+    capabilities: ['students.documents.manage'],
+    response: D.StudentDocumentSchema,
+  }),
+  deleteStudentDocument: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/documents/{documentId}/delete',
+    capabilities: ['students.documents.delete'],
+    response: null,
+  }),
+  listStudentDocumentTypes: endpoint({
+    method: 'GET',
+    path: '/students/document-types',
+    capabilities: [
+      'students.documents.view',
+      'students.documents.manage',
+      'students.settings.manage',
+    ],
+    query: D.StudentDocumentQuerySchema,
+    response: D.StudentDocumentTypeListSchema,
+  }),
+  createStudentDocumentType: endpoint({
+    method: 'POST',
+    path: '/students/document-types',
+    capabilities: ['students.settings.manage'],
+    body: D.CreateStudentDocumentTypeSchema,
+    response: D.StudentDocumentTypeSchema,
+  }),
+  updateStudentDocumentType: endpoint({
+    method: 'PATCH',
+    path: '/students/document-types/{typeId}',
+    capabilities: ['students.settings.manage'],
+    body: D.UpdateStudentDocumentTypeSchema,
+    response: D.StudentDocumentTypeSchema,
+  }),
+
+  moveStudentClass: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/class-moves',
+    capabilities: ['students.class.move'],
+    body: L.MoveStudentClassSchema,
+    response: R.StudentSchema,
+  }),
+  prepareStudentPromotion: endpoint({
+    method: 'POST',
+    path: '/students/promotions',
+    capabilities: ['students.promote.prepare'],
+    body: L.PrepareStudentPromotionSchema,
+    response: L.StudentPromotionSchema,
+  }),
+  getStudentPromotion: endpoint({
+    method: 'GET',
+    path: '/students/promotions/{promotionId}',
+    capabilities: ['students.promote.prepare', 'students.promote.approve'],
+    response: L.StudentPromotionSchema,
+  }),
+  updateStudentPromotion: endpoint({
+    method: 'PATCH',
+    path: '/students/promotions/{promotionId}',
+    capabilities: ['students.promote.prepare'],
+    body: L.UpdateStudentPromotionSchema,
+    response: L.StudentPromotionSchema,
+  }),
+  approveStudentPromotion: endpoint({
+    method: 'POST',
+    path: '/students/promotions/{promotionId}/approve',
+    capabilities: ['students.promote.approve'],
+    response: L.StudentPromotionSchema,
+  }),
+  undoStudentPromotion: endpoint({
+    method: 'POST',
+    path: '/students/promotions/{promotionId}/undo',
+    capabilities: ['students.promote.approve'],
+    response: L.StudentPromotionSchema,
+  }),
+
+  getStudentLeavingWarnings: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}/leaving-warnings',
+    capabilities: ['students.leave.record'],
+    response: L.StudentLeavingWarningsSchema,
+  }),
+  recordStudentLeaving: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/leaving',
+    capabilities: ['students.leave.record'],
+    body: L.RecordStudentLeavingSchema,
+    response: R.StudentSchema,
+  }),
+  undoStudentLeaving: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/leaving/undo',
+    capabilities: ['students.leave.undo'],
+    body: L.UndoStudentLeavingSchema,
+    response: R.StudentSchema,
+  }),
+  returnStudent: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/return',
+    capabilities: ['students.return'],
+    body: L.ReturnStudentSchema,
+    response: R.StudentSchema,
+  }),
+  cancelStudentReturn: endpoint({
+    method: 'POST',
+    path: '/students/{studentId}/return/cancel',
+    capabilities: ['students.return'],
+    response: R.StudentSchema,
+  }),
+  listAlumni: endpoint({
+    method: 'GET',
+    path: '/students/alumni',
+    capabilities: ['students.alumni.view'],
+    query: L.StudentAlumniQuerySchema,
+    response: L.StudentAlumniListSchema,
+  }),
+
+  getStudentDigitalId: endpoint({
+    method: 'GET',
+    path: '/students/{studentId}/digital-id',
+    capabilities: ['students.own.view', 'students.id.print'],
+    response: L.StudentDigitalIdSchema,
+  }),
+  printStudentIdCards: endpoint({
+    method: 'POST',
+    path: '/students/id-cards',
+    capabilities: ['students.id.print'],
+    body: L.PrintStudentIdCardsSchema,
+    response: null,
+    download: true,
+  }),
+  getStudentSettings: endpoint({
+    method: 'GET',
+    path: '/students/settings',
+    capabilities: [
+      'students.settings.manage',
+      'students.entry',
+      'students.edit',
+    ],
+    response: L.StudentSettingsSchema,
+  }),
+  updateStudentSettings: endpoint({
+    method: 'PATCH',
+    path: '/students/settings',
+    capabilities: ['students.settings.manage'],
+    body: L.UpdateStudentSettingsSchema,
+    response: L.StudentSettingsSchema,
+  }),
+} as const;

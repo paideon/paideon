@@ -1,0 +1,396 @@
+import { endpoint } from '../../shared/endpoint.ts';
+import { ListQuerySchema } from '../../shared/pagination.ts';
+import * as D from './dates.ts';
+import * as R from './relief.ts';
+import * as S from './setup.ts';
+import * as V from './versions.ts';
+import * as W from './views.ts';
+
+const BUILDERS = [
+  'timetable.edit',
+  'timetable.review',
+  'timetable.publish',
+] as const;
+const SPECIAL = ['timetable.edit', 'timetable.publish'] as const;
+const OWN = ['timetable.own.view', 'timetable.view'] as const;
+
+export const timetableEndpoints = {
+  // Viewing
+  getMyTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/me',
+    capabilities: OWN,
+    query: W.TimetableViewQuerySchema,
+    response: W.TimetableViewSchema,
+  }),
+  getClassTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/classes/{classId}',
+    capabilities: ['timetable.view'],
+    query: W.TimetableViewQuerySchema,
+    response: W.TimetableViewSchema,
+  }),
+  getTeacherTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/teachers/{staffId}',
+    capabilities: ['timetable.view'],
+    query: W.TimetableViewQuerySchema,
+    response: W.TimetableViewSchema,
+  }),
+  getRoomTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/rooms/{roomId}',
+    capabilities: ['timetable.view'],
+    query: W.TimetableViewQuerySchema,
+    response: W.TimetableViewSchema,
+  }),
+  getTimetableGrid: endpoint({
+    method: 'GET',
+    path: '/timetable/grid',
+    capabilities: ['timetable.view'],
+    query: W.TimetableGridQuerySchema,
+    response: W.TimetableGridSchema,
+  }),
+  findFreeForDate: endpoint({
+    method: 'GET',
+    path: '/timetable/free',
+    capabilities: ['timetable.view'],
+    query: W.TimetableFreeQuerySchema,
+    response: V.TimetableFreeSchema,
+  }),
+  getReliefSheet: endpoint({
+    method: 'GET',
+    path: '/timetable/relief-sheet',
+    capabilities: ['timetable.view', 'timetable.relief.manage'],
+    query: R.TimetableDateQuerySchema,
+    response: R.TimetableReliefSheetSchema,
+  }),
+  printTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/print',
+    capabilities: OWN,
+    query: W.TimetablePrintQuerySchema,
+    response: null,
+    download: true,
+  }),
+  exportTimetable: endpoint({
+    method: 'GET',
+    path: '/timetable/export',
+    capabilities: ['timetable.export'],
+    query: W.TimetableExportQuerySchema,
+    response: null,
+    download: true,
+  }),
+
+  // Setup
+  listTimetablePatterns: endpoint({
+    method: 'GET',
+    path: '/timetable/patterns',
+    capabilities: [...BUILDERS, 'timetable.settings.manage'],
+    query: ListQuerySchema,
+    response: S.TimetablePatternListSchema,
+  }),
+  createTimetablePattern: endpoint({
+    method: 'POST',
+    path: '/timetable/patterns',
+    capabilities: ['timetable.settings.manage'],
+    body: S.CreateTimetablePatternSchema,
+    response: S.TimetablePatternSchema,
+  }),
+  updateTimetablePattern: endpoint({
+    method: 'PATCH',
+    path: '/timetable/patterns/{patternId}',
+    capabilities: ['timetable.settings.manage'],
+    body: S.UpdateTimetablePatternSchema,
+    response: S.TimetablePatternSchema,
+  }),
+  archiveTimetablePattern: endpoint({
+    method: 'POST',
+    path: '/timetable/patterns/{patternId}/archive',
+    capabilities: ['timetable.settings.manage'],
+    response: S.TimetablePatternSchema,
+  }),
+  getTimetableSettings: endpoint({
+    method: 'GET',
+    path: '/timetable/settings',
+    capabilities: [
+      'timetable.edit',
+      'timetable.publish',
+      'timetable.relief.manage',
+      'timetable.settings.manage',
+    ],
+    response: S.TimetableSettingsSchema,
+  }),
+  updateTimetableSettings: endpoint({
+    method: 'PATCH',
+    path: '/timetable/settings',
+    capabilities: ['timetable.settings.manage'],
+    body: S.UpdateTimetableSettingsSchema,
+    response: S.TimetableSettingsSchema,
+  }),
+  listTimetableClassSetup: endpoint({
+    method: 'GET',
+    path: '/timetable/class-setup',
+    capabilities: BUILDERS,
+    query: S.TimetableClassSetupQuerySchema,
+    response: S.TimetableClassSetupListSchema,
+  }),
+  setTimetableClassSetup: endpoint({
+    method: 'PUT',
+    path: '/timetable/class-setup/{classId}',
+    capabilities: ['timetable.edit'],
+    body: S.SetTimetableClassSetupSchema,
+    response: S.TimetableClassSetupSchema,
+  }),
+  listTimetableSubjectPeriods: endpoint({
+    method: 'GET',
+    path: '/timetable/subject-periods',
+    capabilities: BUILDERS,
+    query: S.TimetableSubjectPeriodsQuerySchema,
+    response: S.TimetableSubjectPeriodsListSchema,
+  }),
+  setTimetableGradePeriods: endpoint({
+    method: 'PUT',
+    path: '/timetable/subject-periods/grades/{gradeId}',
+    capabilities: ['timetable.edit'],
+    body: S.SetTimetableGradePeriodsSchema,
+    response: S.TimetableSubjectPeriodsSchema,
+  }),
+  setTimetableClassPeriods: endpoint({
+    method: 'PUT',
+    path: '/timetable/subject-periods/classes/{classId}',
+    capabilities: ['timetable.edit'],
+    body: S.SetTimetableClassPeriodsSchema,
+    response: S.TimetableSubjectPeriodsSchema,
+  }),
+  listTimetableUnavailability: endpoint({
+    method: 'GET',
+    path: '/timetable/unavailability',
+    capabilities: BUILDERS,
+    query: ListQuerySchema,
+    response: S.TimetableUnavailabilityListSchema,
+  }),
+  setTimetableUnavailability: endpoint({
+    method: 'PUT',
+    path: '/timetable/teachers/{staffId}/unavailability',
+    capabilities: ['timetable.edit'],
+    body: S.SetTimetableUnavailabilitySchema,
+    response: S.TimetableUnavailabilitySchema,
+  }),
+
+  // Drafts and publishing
+  listTimetableVersions: endpoint({
+    method: 'GET',
+    path: '/timetable/versions',
+    capabilities: BUILDERS,
+    query: V.TimetableVersionQuerySchema,
+    response: V.TimetableVersionListSchema,
+  }),
+  getTimetableVersion: endpoint({
+    method: 'GET',
+    path: '/timetable/versions/{versionId}',
+    capabilities: BUILDERS,
+    response: V.TimetableVersionDetailSchema,
+  }),
+  createTimetableVersion: endpoint({
+    method: 'POST',
+    path: '/timetable/versions',
+    capabilities: ['timetable.edit'],
+    body: V.CreateTimetableVersionSchema,
+    response: V.TimetableNewVersionSchema,
+  }),
+  addTimetableEntry: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/entries',
+    capabilities: ['timetable.edit'],
+    body: V.CreateTimetableEntrySchema,
+    response: V.TimetableEntrySaveResultSchema,
+  }),
+  updateTimetableEntry: endpoint({
+    method: 'PATCH',
+    path: '/timetable/versions/{versionId}/entries/{entryId}',
+    capabilities: ['timetable.edit'],
+    body: V.UpdateTimetableEntrySchema,
+    response: V.TimetableEntrySaveResultSchema,
+  }),
+  removeTimetableEntry: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/entries/{entryId}/remove',
+    capabilities: ['timetable.edit'],
+    body: V.TimetableRevisionBodySchema,
+    response: V.TimetableRevisionResultSchema,
+  }),
+  findTimetableSlots: endpoint({
+    method: 'GET',
+    path: '/timetable/versions/{versionId}/slots',
+    capabilities: ['timetable.edit'],
+    query: V.TimetableFitQuerySchema,
+    response: V.TimetableFitSchema,
+  }),
+  findFreeInDraft: endpoint({
+    method: 'GET',
+    path: '/timetable/versions/{versionId}/free',
+    capabilities: ['timetable.edit'],
+    query: V.TimetableDraftFreeQuerySchema,
+    response: V.TimetableFreeSchema,
+  }),
+  getTimetableChecks: endpoint({
+    method: 'GET',
+    path: '/timetable/versions/{versionId}/checks',
+    capabilities: BUILDERS,
+    response: V.TimetableChecksSchema,
+  }),
+  discardTimetableVersion: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/discard',
+    capabilities: ['timetable.edit'],
+    body: V.TimetableRevisionBodySchema,
+    response: null,
+  }),
+  submitTimetableVersion: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/submit',
+    capabilities: ['timetable.edit'],
+    body: V.TimetableRevisionBodySchema,
+    response: V.TimetableVersionSchema,
+  }),
+  acceptTimetableVersion: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/accept',
+    capabilities: ['timetable.review'],
+    body: V.TimetableRevisionBodySchema,
+    response: V.TimetableVersionSchema,
+  }),
+  returnTimetableVersion: endpoint({
+    method: 'POST',
+    path: '/timetable/versions/{versionId}/return',
+    capabilities: ['timetable.review'],
+    body: V.ReturnTimetableVersionSchema,
+    response: V.TimetableVersionSchema,
+  }),
+  publishTimetable: endpoint({
+    method: 'POST',
+    path: '/timetable/publications',
+    capabilities: ['timetable.publish'],
+    body: V.PublishTimetableSchema,
+    response: V.TimetablePublicationSchema,
+  }),
+
+  // Dates
+  listTimetableExtraDays: endpoint({
+    method: 'GET',
+    path: '/timetable/extra-days',
+    capabilities: ['timetable.publish'],
+    query: D.TimetableExtraDayQuerySchema,
+    response: D.TimetableExtraDayListSchema,
+  }),
+  setTimetableExtraDay: endpoint({
+    method: 'PUT',
+    path: '/timetable/extra-days/{dateId}',
+    capabilities: ['timetable.publish'],
+    body: D.SetTimetableExtraDaySchema,
+    response: D.TimetableExtraDaySchema,
+  }),
+  listTimetableSpecialDays: endpoint({
+    method: 'GET',
+    path: '/timetable/special-days',
+    capabilities: SPECIAL,
+    query: D.TimetableSpecialDayQuerySchema,
+    response: D.TimetableSpecialDayListSchema,
+  }),
+  createTimetableSpecialDay: endpoint({
+    method: 'POST',
+    path: '/timetable/special-days',
+    capabilities: SPECIAL,
+    body: D.CreateTimetableSpecialDaySchema,
+    response: D.TimetableSpecialDaySchema,
+  }),
+  updateTimetableSpecialDay: endpoint({
+    method: 'PATCH',
+    path: '/timetable/special-days/{specialDayId}',
+    capabilities: SPECIAL,
+    body: D.UpdateTimetableSpecialDaySchema,
+    response: D.TimetableSpecialDaySchema,
+  }),
+  publishTimetableSpecialDay: endpoint({
+    method: 'POST',
+    path: '/timetable/special-days/{specialDayId}/publish',
+    capabilities: ['timetable.publish'],
+    response: D.TimetableSpecialDaySchema,
+  }),
+  removeTimetableSpecialDay: endpoint({
+    method: 'POST',
+    path: '/timetable/special-days/{specialDayId}/remove',
+    capabilities: SPECIAL,
+    response: D.TimetableSpecialDaySchema,
+  }),
+  listTimetableChanges: endpoint({
+    method: 'GET',
+    path: '/timetable/changes',
+    capabilities: ['timetable.changes.manage'],
+    query: D.TimetableChangeQuerySchema,
+    response: D.TimetableChangeListSchema,
+  }),
+  createTimetableChange: endpoint({
+    method: 'POST',
+    path: '/timetable/changes',
+    capabilities: ['timetable.changes.manage'],
+    body: D.CreateTimetableChangeSchema,
+    response: D.TimetableChangeSchema,
+  }),
+  removeTimetableChange: endpoint({
+    method: 'POST',
+    path: '/timetable/changes/{changeId}/remove',
+    capabilities: ['timetable.changes.manage'],
+    response: D.TimetableChangeSchema,
+  }),
+
+  // Relief
+  getTimetableRelief: endpoint({
+    method: 'GET',
+    path: '/timetable/relief',
+    capabilities: ['timetable.relief.manage'],
+    query: R.TimetableDateQuerySchema,
+    response: R.TimetableReliefDaySchema,
+  }),
+  getReliefSuggestions: endpoint({
+    method: 'GET',
+    path: '/timetable/relief/suggestions',
+    capabilities: ['timetable.relief.manage'],
+    query: R.TimetableSuggestionQuerySchema,
+    response: R.TimetableSuggestionsSchema,
+  }),
+  arrangeTimetableCover: endpoint({
+    method: 'POST',
+    path: '/timetable/relief/arrangements',
+    capabilities: ['timetable.relief.manage'],
+    body: R.ArrangeTimetableCoverSchema,
+    response: R.TimetableCoverResultSchema,
+  }),
+  cancelTimetableCover: endpoint({
+    method: 'POST',
+    path: '/timetable/relief/arrangements/{arrangementId}/cancel',
+    capabilities: ['timetable.relief.manage'],
+    response: R.TimetableCoverSchema,
+  }),
+  addTimetableCoverNeed: endpoint({
+    method: 'POST',
+    path: '/timetable/cover-needs',
+    capabilities: ['timetable.relief.manage'],
+    body: R.AddTimetableCoverNeedSchema,
+    response: R.TimetableCoverNeedSchema,
+  }),
+  removeTimetableCoverNeed: endpoint({
+    method: 'POST',
+    path: '/timetable/cover-needs/{needId}/remove',
+    capabilities: ['timetable.relief.manage'],
+    response: R.TimetableCoverNeedSchema,
+  }),
+  getReliefReport: endpoint({
+    method: 'GET',
+    path: '/timetable/reports/relief',
+    capabilities: ['timetable.relief.manage'],
+    query: R.TimetableReliefReportQuerySchema,
+    response: R.TimetableReliefReportSchema,
+  }),
+} as const;
