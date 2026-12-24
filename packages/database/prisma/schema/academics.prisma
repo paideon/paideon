@@ -1,0 +1,869 @@
+enum AcademicSubmissionState {
+  WAITING
+  ACCEPTED
+  RETURNED
+  WITHDRAWN
+}
+
+enum AcademicCoverageStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+enum AcademicPlanKind {
+  WEEK
+  LESSON
+}
+
+enum AcademicPlanState {
+  DRAFT
+  WAITING
+  ACCEPTED
+  RETURNED
+}
+
+enum AcademicHandInMode {
+  ONLINE
+  PAPER
+  NOTHING
+}
+
+model AcademicSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjectsOutsideStream Boolean @default(false)
+  weeklyPlansRequired Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+// One list for each year, grade and stream (ACA-01).
+model AcademicSubjectList {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSubjectList_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("AcademicSubjectList_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("AcademicSubjectList_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  streamId String? @db.Uuid
+  stream Stream? @relation("AcademicSubjectList_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicChoiceGroups AcademicChoiceGroup[] @relation("AcademicChoiceGroup_list")
+  academicSubjectListEntries AcademicSubjectListEntry[] @relation("AcademicSubjectListEntry_list")
+  academicBlockedPairs AcademicBlockedPair[] @relation("AcademicBlockedPair_list")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, academicYearId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, streamId])
+}
+
+model AcademicChoiceGroup {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicChoiceGroup_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  listId String @db.Uuid
+  list AcademicSubjectList @relation("AcademicChoiceGroup_list", fields: [schoolId, listId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  least Int
+  most Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicSubjectListEntries AcademicSubjectListEntry[] @relation("AcademicSubjectListEntry_choiceGroup")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, id, listId])
+  @@index([schoolId, listId])
+}
+
+model AcademicSubjectListEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSubjectListEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  listId String @db.Uuid
+  list AcademicSubjectList @relation("AcademicSubjectListEntry_list", fields: [schoolId, listId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicSubjectListEntry_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  compulsory Boolean
+  choiceGroupId String? @db.Uuid
+  // A group of the same list.
+  choiceGroup AcademicChoiceGroup? @relation("AcademicSubjectListEntry_choiceGroup", fields: [schoolId, choiceGroupId, listId], references: [schoolId, id, listId], onDelete: NoAction, onUpdate: NoAction)
+  places Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, listId, subjectId])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, choiceGroupId, listId])
+}
+
+model AcademicBlockedPair {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicBlockedPair_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  listId String @db.Uuid
+  list AcademicSubjectList @relation("AcademicBlockedPair_list", fields: [schoolId, listId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subjectAId String @db.Uuid
+  subjectA Subject @relation("AcademicBlockedPair_subjectA", fields: [schoolId, subjectAId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectBId String @db.Uuid
+  subjectB Subject @relation("AcademicBlockedPair_subjectB", fields: [schoolId, subjectBId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, listId])
+  @@index([schoolId, subjectAId])
+  @@index([schoolId, subjectBId])
+}
+
+// History is kept (ACA-05). removedAt is set only when a promotion is undone
+// (ACA-08).
+model AcademicSubjectChoice {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSubjectChoice_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AcademicSubjectChoice_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("AcademicSubjectChoice_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicSubjectChoice_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // empty means the student's own medium (ACA-04)
+  medium Medium?
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  reason String?
+  recordedById String @db.Uuid
+  recordedBy Account @relation("AcademicSubjectChoice_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  submissionId String? @db.Uuid
+  // A submission of the same student.
+  submission AcademicChoiceSubmission? @relation("AcademicSubjectChoice_submission", fields: [schoolId, submissionId, studentId], references: [schoolId, id, studentId], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicSubjectChoice_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, academicYearId])
+  @@index([schoolId, academicYearId, subjectId])
+  @@index([schoolId, subjectId])
+  @@index([recordedById])
+  @@index([schoolId, submissionId, studentId])
+  @@index([removedById])
+}
+
+model AcademicChoicePeriod {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicChoicePeriod_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("AcademicChoicePeriod_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("AcademicChoicePeriod_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  streamId String? @db.Uuid
+  stream Stream? @relation("AcademicChoicePeriod_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  openedAt DateTime @default(now()) @db.Timestamptz(3)
+  closingDate DateTime @db.Date
+  closedAt DateTime? @db.Timestamptz(3)
+  // empty when it closed by itself
+  closedById String? @db.Uuid
+  closedBy Account? @relation("AcademicChoicePeriod_closedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicChoiceSubmissions AcademicChoiceSubmission[] @relation("AcademicChoiceSubmission_period")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, academicYearId, gradeId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, streamId])
+  @@index([closedById])
+}
+
+model AcademicChoiceSubmission {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicChoiceSubmission_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  periodId String @db.Uuid
+  period AcademicChoicePeriod @relation("AcademicChoiceSubmission_period", fields: [schoolId, periodId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AcademicChoiceSubmission_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  state AcademicSubmissionState @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("AcademicChoiceSubmission_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  returnReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicSubjectChoices AcademicSubjectChoice[] @relation("AcademicSubjectChoice_submission")
+  academicChoiceSubmissionSubjects AcademicChoiceSubmissionSubject[] @relation("AcademicChoiceSubmissionSubject_submission")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, id, studentId])
+  @@index([schoolId, periodId, state])
+  @@index([schoolId, studentId])
+  @@index([decidedById])
+}
+
+model AcademicChoiceSubmissionSubject {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicChoiceSubmissionSubject_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  submissionId String @db.Uuid
+  submission AcademicChoiceSubmission @relation("AcademicChoiceSubmissionSubject_submission", fields: [schoolId, submissionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicChoiceSubmissionSubject_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  medium Medium?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, submissionId, subjectId])
+  @@index([schoolId, subjectId])
+}
+
+// A placement a person made. Automatic placements are worked out (ACA-10).
+model AcademicGroupPlacement {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicGroupPlacement_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // nofk: TimetablePart.groupId, checked by trigger
+  groupId String @db.Uuid
+  studentId String @db.Uuid
+  student Student @relation("AcademicGroupPlacement_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  placedById String @db.Uuid
+  placedBy Account @relation("AcademicGroupPlacement_placedBy", fields: [placedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, groupId])
+  @@index([schoolId, studentId])
+  @@index([placedById])
+}
+
+model AcademicSyllabus {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSyllabus_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("AcademicSyllabus_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicSyllabus_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("AcademicSyllabus_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // empty means the same for every medium
+  medium Medium?
+  copiedFromId String? @db.Uuid
+  copiedFrom AcademicSyllabus? @relation("AcademicSyllabus_copiedFrom", fields: [schoolId, copiedFromId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicSyllabuses AcademicSyllabus[] @relation("AcademicSyllabus_copiedFrom")
+  academicSyllabusUnits AcademicSyllabusUnit[] @relation("AcademicSyllabusUnit_syllabus")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, academicYearId])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, copiedFromId])
+}
+
+model AcademicSyllabusUnit {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSyllabusUnit_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusId String @db.Uuid
+  syllabus AcademicSyllabus @relation("AcademicSyllabusUnit_syllabus", fields: [schoolId, syllabusId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  position Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicSyllabusTopics AcademicSyllabusTopic[] @relation("AcademicSyllabusTopic_unit")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, syllabusId])
+}
+
+model AcademicSyllabusTopic {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicSyllabusTopic_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  unitId String @db.Uuid
+  unit AcademicSyllabusUnit @relation("AcademicSyllabusTopic_unit", fields: [schoolId, unitId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  position Int
+  objectives String[] @default([])
+  targetTermId String? @db.Uuid
+  targetTerm Term? @relation("AcademicSyllabusTopic_targetTerm", fields: [schoolId, targetTermId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  periods Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicCoverages AcademicCoverage[] @relation("AcademicCoverage_topic")
+  academicLessonPlanTopics AcademicLessonPlanTopic[] @relation("AcademicLessonPlanTopic_topic")
+  academicMaterials AcademicMaterial[] @relation("AcademicMaterial_topic")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, unitId])
+  @@index([schoolId, targetTermId])
+}
+
+// One record for each topic and class or group (ACA-13). updatedById is the
+// data document's "updatedBy".
+model AcademicCoverage {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicCoverage_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  topicId String @db.Uuid
+  topic AcademicSyllabusTopic @relation("AcademicCoverage_topic", fields: [schoolId, topicId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("AcademicCoverage_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: TimetablePart.groupId, checked by trigger
+  groupId String? @db.Uuid
+  status AcademicCoverageStatus
+  startedOn DateTime? @db.Date
+  doneOn DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, topicId])
+  @@index([schoolId, classId])
+}
+
+model AcademicLessonPlan {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicLessonPlan_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teacherId String @db.Uuid
+  teacher StaffMember @relation("AcademicLessonPlan_teacher", fields: [schoolId, teacherId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicLessonPlan_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  kind AcademicPlanKind
+  weekStart DateTime? @db.Date
+  date DateTime? @db.Date
+  title String
+  text String?
+  state AcademicPlanState @default(DRAFT)
+  // the last time it was sent
+  submittedAt DateTime? @db.Timestamptz(3)
+  reviewedById String? @db.Uuid
+  reviewedBy Account? @relation("AcademicLessonPlan_reviewedBy", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  reviewComment String?
+  shared Boolean @default(false)
+  copiedFromId String? @db.Uuid
+  copiedFrom AcademicLessonPlan? @relation("AcademicLessonPlan_copiedFrom", fields: [schoolId, copiedFromId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // a draft never sent
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicLessonPlan_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicLessonPlans AcademicLessonPlan[] @relation("AcademicLessonPlan_copiedFrom")
+  academicLessonPlanTargets AcademicLessonPlanTarget[] @relation("AcademicLessonPlanTarget_plan")
+  academicLessonPlanTopics AcademicLessonPlanTopic[] @relation("AcademicLessonPlanTopic_plan")
+  academicLessonPlanFiles AcademicLessonPlanFile[] @relation("AcademicLessonPlanFile_plan")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, teacherId, weekStart])
+  @@index([schoolId, subjectId, state])
+  @@index([reviewedById])
+  @@index([schoolId, copiedFromId])
+  @@index([removedById])
+}
+
+model AcademicLessonPlanTarget {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicLessonPlanTarget_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  planId String @db.Uuid
+  plan AcademicLessonPlan @relation("AcademicLessonPlanTarget_plan", fields: [schoolId, planId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("AcademicLessonPlanTarget_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: TimetablePart.groupId, checked by trigger
+  groupId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, planId])
+  @@index([schoolId, classId])
+}
+
+model AcademicLessonPlanTopic {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicLessonPlanTopic_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  planId String @db.Uuid
+  plan AcademicLessonPlan @relation("AcademicLessonPlanTopic_plan", fields: [schoolId, planId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  topicId String @db.Uuid
+  topic AcademicSyllabusTopic @relation("AcademicLessonPlanTopic_topic", fields: [schoolId, topicId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, planId, topicId])
+  @@index([schoolId, topicId])
+}
+
+model AcademicLessonPlanFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicLessonPlanFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  planId String @db.Uuid
+  plan AcademicLessonPlan @relation("AcademicLessonPlanFile_plan", fields: [schoolId, planId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("AcademicLessonPlanFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicLessonPlanFile_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, planId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+model AcademicMaterial {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicMaterial_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  title String
+  description String?
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicMaterial_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  topicId String? @db.Uuid
+  topic AcademicSyllabusTopic? @relation("AcademicMaterial_topic", fields: [schoolId, topicId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  links String[] @default([])
+  copiedFromId String? @db.Uuid
+  copiedFrom AcademicMaterial? @relation("AcademicMaterial_copiedFrom", fields: [schoolId, copiedFromId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicMaterial_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicMaterials AcademicMaterial[] @relation("AcademicMaterial_copiedFrom")
+  academicMaterialTargets AcademicMaterialTarget[] @relation("AcademicMaterialTarget_material")
+  academicMaterialFiles AcademicMaterialFile[] @relation("AcademicMaterialFile_material")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, topicId])
+  @@index([schoolId, copiedFromId])
+  @@index([removedById])
+}
+
+model AcademicMaterialTarget {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicMaterialTarget_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  materialId String @db.Uuid
+  material AcademicMaterial @relation("AcademicMaterialTarget_material", fields: [schoolId, materialId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("AcademicMaterialTarget_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: TimetablePart.groupId, checked by trigger
+  groupId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, materialId])
+  @@index([schoolId, classId])
+}
+
+model AcademicMaterialFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicMaterialFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  materialId String @db.Uuid
+  material AcademicMaterial @relation("AcademicMaterialFile_material", fields: [schoolId, materialId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("AcademicMaterialFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicMaterialFile_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, materialId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+model AcademicAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  title String
+  instructions String?
+  subjectId String @db.Uuid
+  subject Subject @relation("AcademicAssignment_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  releaseAt DateTime @db.Timestamptz(3)
+  dueAt DateTime? @db.Timestamptz(3)
+  maxMark Decimal? @db.Decimal(6, 2)
+  handIn AcademicHandInMode
+  lateAllowed Boolean @default(true)
+  groupWork Boolean @default(false)
+  withdrawnAt DateTime? @db.Timestamptz(3)
+  withdrawnById String? @db.Uuid
+  withdrawnBy Account? @relation("AcademicAssignment_withdrawnBy", fields: [withdrawnById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  setById String @db.Uuid
+  setBy StaffMember @relation("AcademicAssignment_setBy", fields: [schoolId, setById], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicAssignmentTargets AcademicAssignmentTarget[] @relation("AcademicAssignmentTarget_assignment")
+  academicAssignmentFiles AcademicAssignmentFile[] @relation("AcademicAssignmentFile_assignment")
+  academicWorkGroups AcademicWorkGroup[] @relation("AcademicWorkGroup_assignment")
+  academicStudentWorks AcademicStudentWork[] @relation("AcademicStudentWork_assignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, subjectId, dueAt])
+  @@index([withdrawnById])
+  @@index([schoolId, setById])
+}
+
+model AcademicAssignmentTarget {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicAssignmentTarget_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentId String @db.Uuid
+  assignment AcademicAssignment @relation("AcademicAssignmentTarget_assignment", fields: [schoolId, assignmentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("AcademicAssignmentTarget_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: TimetablePart.groupId, checked by trigger
+  groupId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, assignmentId])
+  @@index([schoolId, classId])
+}
+
+model AcademicAssignmentFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicAssignmentFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentId String @db.Uuid
+  assignment AcademicAssignment @relation("AcademicAssignmentFile_assignment", fields: [schoolId, assignmentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("AcademicAssignmentFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("AcademicAssignmentFile_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, assignmentId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+model AcademicWorkGroup {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicWorkGroup_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentId String @db.Uuid
+  assignment AcademicAssignment @relation("AcademicWorkGroup_assignment", fields: [schoolId, assignmentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicWorkGroupMembers AcademicWorkGroupMember[] @relation("AcademicWorkGroupMember_workGroup")
+  academicStudentWorks AcademicStudentWork[] @relation("AcademicStudentWork_workGroup")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, id, assignmentId])
+  @@index([schoolId, assignmentId])
+}
+
+model AcademicWorkGroupMember {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicWorkGroupMember_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  workGroupId String @db.Uuid
+  assignmentId String @db.Uuid
+  workGroup AcademicWorkGroup @relation("AcademicWorkGroupMember_workGroup", fields: [schoolId, workGroupId, assignmentId], references: [schoolId, id, assignmentId], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AcademicWorkGroupMember_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, assignmentId, studentId])
+  @@index([schoolId, workGroupId, assignmentId])
+  @@index([schoolId, studentId])
+}
+
+// The state of one student (no workGroupId) or one work group (studentId is its
+// first member). A member's own row overrides the group's for that member.
+model AcademicStudentWork {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicStudentWork_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentId String @db.Uuid
+  assignment AcademicAssignment @relation("AcademicStudentWork_assignment", fields: [schoolId, assignmentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AcademicStudentWork_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  workGroupId String? @db.Uuid
+  workGroup AcademicWorkGroup? @relation("AcademicStudentWork_workGroup", fields: [schoolId, workGroupId, assignmentId], references: [schoolId, id, assignmentId], onDelete: NoAction, onUpdate: NoAction)
+  dueAt DateTime? @db.Timestamptz(3)
+  excused Boolean @default(false)
+  redoRequestedAt DateTime? @db.Timestamptz(3)
+  redoDueAt DateTime? @db.Timestamptz(3)
+  redoComment String?
+  mark Decimal? @db.Decimal(6, 2)
+  comment String?
+  returnedAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicFeedbackFiles AcademicFeedbackFile[] @relation("AcademicFeedbackFile_work")
+  academicHandIns AcademicHandIn[] @relation("AcademicHandIn_work")
+  academicMarkChanges AcademicMarkChange[] @relation("AcademicMarkChange_work")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, assignmentId])
+  @@index([schoolId, studentId])
+  @@index([schoolId, workGroupId, assignmentId])
+}
+
+model AcademicFeedbackFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicFeedbackFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  workId String @db.Uuid
+  work AcademicStudentWork @relation("AcademicFeedbackFile_work", fields: [schoolId, workId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("AcademicFeedbackFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, workId])
+  @@index([schoolId, fileId])
+}
+
+// Every hand-in is kept (ACA-20).
+model AcademicHandIn {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicHandIn_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  workId String @db.Uuid
+  work AcademicStudentWork @relation("AcademicHandIn_work", fields: [schoolId, workId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  handedInAt DateTime @db.Timestamptz(3)
+  onPaper Boolean
+  text String?
+  links String[] @default([])
+  handedInById String @db.Uuid
+  handedInBy Account @relation("AcademicHandIn_handedInBy", fields: [handedInById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicHandInFiles AcademicHandInFile[] @relation("AcademicHandInFile_handIn")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, workId, handedInAt])
+  @@index([handedInById])
+}
+
+model AcademicHandInFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicHandInFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  handInId String @db.Uuid
+  handIn AcademicHandIn @relation("AcademicHandInFile_handIn", fields: [schoolId, handInId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("AcademicHandInFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, handInId])
+  @@index([schoolId, fileId])
+}
+
+// Changes made after the work was returned, written by the database (ACA-22).
+model AcademicMarkChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicMarkChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  workId String @db.Uuid
+  work AcademicStudentWork @relation("AcademicMarkChange_work", fields: [schoolId, workId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  oldMark Decimal? @db.Decimal(6, 2)
+  newMark Decimal? @db.Decimal(6, 2)
+  oldComment String?
+  newComment String?
+  changedById String @db.Uuid
+  changedBy Account @relation("AcademicMarkChange_changedBy", fields: [changedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, workId])
+  @@index([changedById])
+}
+
+model AcademicComment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicComment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AcademicComment_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subjectId String? @db.Uuid
+  subject Subject? @relation("AcademicComment_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  writerId String @db.Uuid
+  writer StaffMember @relation("AcademicComment_writer", fields: [schoolId, writerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  text String
+  shared Boolean @default(false)
+  forReport Boolean @default(false)
+  withdrawnAt DateTime? @db.Timestamptz(3)
+  withdrawnById String? @db.Uuid
+  withdrawnBy Account? @relation("AcademicComment_withdrawnBy", fields: [withdrawnById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicCommentVersions AcademicCommentVersion[] @relation("AcademicCommentVersion_comment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, date])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, writerId])
+  @@index([withdrawnById])
+}
+
+// The earlier text of a comment, written by the database (ACA-28).
+model AcademicCommentVersion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicCommentVersion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  commentId String @db.Uuid
+  comment AcademicComment @relation("AcademicCommentVersion_comment", fields: [schoolId, commentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subjectId String? @db.Uuid
+  subject Subject? @relation("AcademicCommentVersion_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  text String
+  shared Boolean
+  forReport Boolean
+  changedById String @db.Uuid
+  changedBy Account @relation("AcademicCommentVersion_changedBy", fields: [changedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, commentId])
+  @@index([schoolId, subjectId])
+  @@index([changedById])
+}

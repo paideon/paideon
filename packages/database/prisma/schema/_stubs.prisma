@@ -1,0 +1,53 @@
+model Department {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Department_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_department")
+
+  @@unique([schoolId, id])
+}
+
+model DepartmentHeadAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("DepartmentHeadAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_departmentHeadAssignment")
+
+  @@unique([schoolId, id])
+}
+
+model Notification {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Notification_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+}
+
+model Announcement {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Announcement_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+}

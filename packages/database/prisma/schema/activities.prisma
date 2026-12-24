@@ -1,0 +1,824 @@
+enum ActivityHouseState {
+  ACTIVE
+  RETIRED
+}
+
+enum ActivityInChargeKind {
+  HOUSE
+  CLUB
+  EVENT
+}
+
+enum ActivityClubKind {
+  CLUB
+  SOCIETY
+  TEAM
+  UNIFORMED_GROUP
+  OTHER
+}
+
+enum ActivityClubState {
+  OPEN
+  CLOSED
+}
+
+enum ActivityClubRequestState {
+  WAITING
+  APPROVED
+  DECLINED
+}
+
+enum ActivityPositionFor {
+  SCHOOL
+  HOUSE
+  CLUB
+}
+
+enum ActivityEventKind {
+  SPORTS_MEET
+  COMPETITION
+  TOURNAMENT
+  CULTURAL
+  TRIP
+  OTHER
+}
+
+enum ActivityEventState {
+  DRAFT
+  WAITING
+  APPROVED
+  CANCELLED
+}
+
+// Chosen as the audience of a calendar entry is (CAL-10). WHOLE_SCHOOL and STAFF
+// stand alone.
+enum ActivityAudienceKind {
+  WHOLE_SCHOOL
+  STAFF
+  SECTION
+  GRADE
+  CLASS
+  CLUB
+  HOUSE
+  PERSON
+}
+
+enum ActivityRegistrationState {
+  REGISTERED
+  CANCELLED
+}
+
+enum ActivityLevel {
+  SCHOOL
+  ZONAL
+  PROVINCIAL
+  NATIONAL
+  INTERNATIONAL
+}
+
+model ActivitySettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivitySettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // clubs for one student; empty means no limit
+  clubLimit Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+model HousePointReason {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("HousePointReason_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("HousePointReason_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_reason")
+
+  @@unique([schoolId, id])
+  @@index([removedById])
+}
+
+// One row for each place of an event kind's points table (ACT-16).
+model ActivityPointsRow {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityPointsRow_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventKind ActivityEventKind
+  place Int
+  points Int
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("ActivityPointsRow_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([removedById])
+}
+
+model ActivityAwardType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityAwardType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("ActivityAwardType_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentAchievements StudentAchievement[] @relation("StudentAchievement_awardType")
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_awardType")
+
+  @@unique([schoolId, id])
+  @@index([removedById])
+}
+
+model ActivityPosition {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityPosition_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  for ActivityPositionFor
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("ActivityPosition_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  activityPositionHolders ActivityPositionHolder[] @relation("ActivityPositionHolder_position")
+
+  @@unique([schoolId, id])
+  @@index([removedById])
+}
+
+model ActivityCertificateTemplate {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityCertificateTemplate_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  logoId String? @db.Uuid
+  logo StoredFile? @relation("ActivityCertificateTemplate_logo", fields: [schoolId, logoId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  participationWording String
+  placeWording String
+  awardWording String
+  signatureLines String[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+  @@index([schoolId, logoId])
+}
+
+model House {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("House_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  colour String
+  logoId String? @db.Uuid
+  logo StoredFile? @relation("House_logo", fields: [schoolId, logoId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state ActivityHouseState @default(ACTIVE)
+  retiredAt DateTime? @db.Timestamptz(3)
+  retiredById String? @db.Uuid
+  retiredBy Account? @relation("House_retiredBy", fields: [retiredById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_house")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_house")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_house")
+  housePlacements HousePlacement[] @relation("HousePlacement_house")
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_house")
+  activityPositionHolders ActivityPositionHolder[] @relation("ActivityPositionHolder_house")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_house")
+  schoolEventEligibilities SchoolEventEligibility[] @relation("SchoolEventEligibility_house")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, logoId])
+  @@index([retiredById])
+}
+
+// The teachers in charge of a house, a club (for a year) or an event (ACT-23).
+// Grants made from it point here.
+model InChargeAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("InChargeAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  kind ActivityInChargeKind
+  houseId String? @db.Uuid
+  house House? @relation("InChargeAssignment_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubId String? @db.Uuid
+  club Club? @relation("InChargeAssignment_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  eventId String? @db.Uuid
+  event SchoolEvent? @relation("InChargeAssignment_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("InChargeAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  academicYearId String? @db.Uuid
+  academicYear AcademicYear? @relation("InChargeAssignment_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // the last day; empty while current
+  endDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_inChargeAssignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, endDate])
+  @@index([schoolId, houseId])
+  @@index([schoolId, clubId])
+  @@index([schoolId, eventId])
+  @@index([schoolId, academicYearId])
+}
+
+model HousePlacement {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("HousePlacement_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("HousePlacement_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String @db.Uuid
+  house House @relation("HousePlacement_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  from DateTime @db.Date
+  // the last day; empty while current
+  to DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, from])
+  @@index([schoolId, houseId, to])
+}
+
+model HousePointEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("HousePointEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  houseId String @db.Uuid
+  house House @relation("HousePointEntry_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String? @db.Uuid
+  student Student? @relation("HousePointEntry_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  points Int
+  // Empty only on the points an event result gives, which name the item instead.
+  reasonId String? @db.Uuid
+  reason HousePointReason? @relation("HousePointEntry_reason", fields: [schoolId, reasonId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  eventId String? @db.Uuid
+  event SchoolEvent? @relation("HousePointEntry_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  itemId String? @db.Uuid
+  item SchoolEventItem? @relation("HousePointEntry_item", fields: [schoolId, itemId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  note String?
+  reversesId String? @unique @db.Uuid
+  reverses HousePointEntry? @relation("HousePointEntry_reverses", fields: [schoolId, reversesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  housePointEntry HousePointEntry? @relation("HousePointEntry_reverses")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, reversesId])
+  @@index([schoolId, houseId, date])
+  @@index([schoolId, studentId, date])
+  @@index([schoolId, reasonId])
+  @@index([schoolId, eventId])
+  @@index([schoolId, itemId])
+}
+
+model Club {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Club_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  kind ActivityClubKind
+  description String?
+  meetingDay CalendarWeekday?
+  meetingTime DateTime? @db.Time(0)
+  // empty means no limit
+  places Int?
+  state ActivityClubState @default(OPEN)
+  closedAt DateTime? @db.Timestamptz(3)
+  closedById String? @db.Uuid
+  closedBy Account? @relation("Club_closedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_club")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_club")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_club")
+  clubGrades ClubGrade[] @relation("ClubGrade_club")
+  clubRequests ClubRequest[] @relation("ClubRequest_club")
+  clubMemberships ClubMembership[] @relation("ClubMembership_club")
+  clubSessions ClubSession[] @relation("ClubSession_club")
+  activityPositionHolders ActivityPositionHolder[] @relation("ActivityPositionHolder_club")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_club")
+
+  @@unique([schoolId, id])
+  @@index([closedById])
+}
+
+// The grade limit of a club. No rows means every grade.
+model ClubGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClubGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  clubId String @db.Uuid
+  club Club @relation("ClubGrade_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("ClubGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, clubId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+model ClubRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClubRequest_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  clubId String @db.Uuid
+  club Club @relation("ClubRequest_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("ClubRequest_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state ActivityClubRequestState @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("ClubRequest_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, clubId, state])
+  @@index([schoolId, studentId])
+  @@index([decidedById])
+}
+
+model ClubMembership {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClubMembership_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  clubId String @db.Uuid
+  club Club @relation("ClubMembership_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("ClubMembership_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  from DateTime @db.Date
+  // the last day; empty while current
+  to DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, clubId, to])
+  @@index([schoolId, studentId, to])
+}
+
+model ClubSession {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClubSession_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  clubId String @db.Uuid
+  club Club @relation("ClubSession_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  time DateTime? @db.Time(0)
+  place String?
+  note String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  clubSessionAttendances ClubSessionAttendance[] @relation("ClubSessionAttendance_session")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, clubId, date])
+}
+
+model ClubSessionAttendance {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClubSessionAttendance_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sessionId String @db.Uuid
+  session ClubSession @relation("ClubSessionAttendance_session", fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("ClubSessionAttendance_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  present Boolean
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sessionId, studentId])
+  @@index([schoolId, studentId])
+}
+
+model ActivityPositionHolder {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityPositionHolder_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  positionId String @db.Uuid
+  position ActivityPosition @relation("ActivityPositionHolder_position", fields: [schoolId, positionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("ActivityPositionHolder_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String? @db.Uuid
+  house House? @relation("ActivityPositionHolder_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubId String? @db.Uuid
+  club Club? @relation("ActivityPositionHolder_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  from DateTime @db.Date
+  // the last day; empty while current
+  to DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, from])
+  @@index([schoolId, positionId])
+  @@index([schoolId, houseId])
+  @@index([schoolId, clubId])
+}
+
+model SchoolEvent {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEvent_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  kind ActivityEventKind
+  start DateTime @db.Timestamptz(3)
+  end DateTime @db.Timestamptz(3)
+  venue String?
+  description String?
+  state ActivityEventState @default(DRAFT)
+  returnComment String?
+  cancelReason String?
+  submittedAt DateTime? @db.Timestamptz(3)
+  submittedById String? @db.Uuid
+  submittedBy Account? @relation("SchoolEvent_submittedBy", fields: [submittedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approvedAt DateTime? @db.Timestamptz(3)
+  approvedById String? @db.Uuid
+  approvedBy Account? @relation("SchoolEvent_approvedBy", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("SchoolEvent_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  calendarEntryId String? @unique @db.Uuid
+  calendarEntry CalendarEntry? @relation("SchoolEvent_calendarEntry", fields: [schoolId, calendarEntryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  registrationOpen Boolean @default(false)
+  deadline DateTime? @db.Timestamptz(3)
+  // empty means no limit
+  places Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_event")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_event")
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_event")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_event")
+  schoolEventEligibilities SchoolEventEligibility[] @relation("SchoolEventEligibility_event")
+  schoolEventRegistrations SchoolEventRegistration[] @relation("SchoolEventRegistration_event")
+  schoolEventConsents SchoolEventConsent[] @relation("SchoolEventConsent_event")
+  schoolEventItems SchoolEventItem[] @relation("SchoolEventItem_event")
+  schoolEventReport SchoolEventReport? @relation("SchoolEventReport_event")
+  studentAchievements StudentAchievement[] @relation("StudentAchievement_event")
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_event")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, calendarEntryId])
+  @@index([schoolId, state, start])
+  @@index([schoolId, start])
+  @@index([submittedById])
+  @@index([approvedById])
+  @@index([cancelledById])
+}
+
+model SchoolEventAudience {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventAudience_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @db.Uuid
+  event SchoolEvent @relation("SchoolEventAudience_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  kind ActivityAudienceKind
+  sectionId String? @db.Uuid
+  section Section? @relation("SchoolEventAudience_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("SchoolEventAudience_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("SchoolEventAudience_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubId String? @db.Uuid
+  club Club? @relation("SchoolEventAudience_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String? @db.Uuid
+  house House? @relation("SchoolEventAudience_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  personId String? @db.Uuid
+  person Person? @relation("SchoolEventAudience_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, eventId, sectionId])
+  @@unique([schoolId, eventId, gradeId])
+  @@unique([schoolId, eventId, classId])
+  @@unique([schoolId, eventId, clubId])
+  @@unique([schoolId, eventId, houseId])
+  @@unique([schoolId, eventId, personId])
+  @@index([schoolId, sectionId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, classId])
+  @@index([schoolId, clubId])
+  @@index([schoolId, houseId])
+  @@index([schoolId, personId])
+}
+
+// Who may register, by grade and house. No rows means the audience.
+model SchoolEventEligibility {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventEligibility_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @db.Uuid
+  event SchoolEvent @relation("SchoolEventEligibility_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("SchoolEventEligibility_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String? @db.Uuid
+  house House? @relation("SchoolEventEligibility_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, eventId, gradeId])
+  @@unique([schoolId, eventId, houseId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, houseId])
+}
+
+model SchoolEventRegistration {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventRegistration_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @db.Uuid
+  event SchoolEvent @relation("SchoolEventRegistration_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("SchoolEventRegistration_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state ActivityRegistrationState @default(REGISTERED)
+  registeredById String @db.Uuid
+  registeredBy Account @relation("SchoolEventRegistration_registeredBy", fields: [registeredById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("SchoolEventRegistration_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, eventId, state])
+  @@index([schoolId, studentId, state])
+  @@index([registeredById])
+  @@index([cancelledById])
+}
+
+// Paper consent for a trip (ACT-14).
+model SchoolEventConsent {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventConsent_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @db.Uuid
+  event SchoolEvent @relation("SchoolEventConsent_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("SchoolEventConsent_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  received Boolean
+  date DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, eventId, studentId])
+  @@index([schoolId, studentId])
+}
+
+model SchoolEventItem {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventItem_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @db.Uuid
+  event SchoolEvent @relation("SchoolEventItem_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  name String
+  // entrants for each house
+  houseLimit Int?
+  placesRecorded Int @default(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_item")
+  schoolEventItemGrades SchoolEventItemGrade[] @relation("SchoolEventItemGrade_item")
+  schoolEventItemEntrants SchoolEventItemEntrant[] @relation("SchoolEventItemEntrant_item")
+  schoolEventItemResults SchoolEventItemResult[] @relation("SchoolEventItemResult_item")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, eventId])
+}
+
+model SchoolEventItemGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventItemGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  itemId String @db.Uuid
+  item SchoolEventItem @relation("SchoolEventItemGrade_item", fields: [schoolId, itemId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("SchoolEventItemGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, itemId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+model SchoolEventItemEntrant {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventItemEntrant_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  itemId String @db.Uuid
+  item SchoolEventItem @relation("SchoolEventItemEntrant_item", fields: [schoolId, itemId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("SchoolEventItemEntrant_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("SchoolEventItemEntrant_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, itemId, removedAt])
+  @@index([schoolId, studentId])
+  @@index([removedById])
+}
+
+// A replaced result is kept, marked removed (ACT-16).
+model SchoolEventItemResult {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventItemResult_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  itemId String @db.Uuid
+  item SchoolEventItem @relation("SchoolEventItemResult_item", fields: [schoolId, itemId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  place Int
+  studentId String @db.Uuid
+  student Student @relation("SchoolEventItemResult_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("SchoolEventItemResult_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, itemId, removedAt])
+  @@index([schoolId, studentId])
+  @@index([removedById])
+}
+
+// The number who took part is counted from the registrations, not stored.
+model SchoolEventReport {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolEventReport_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventId String @unique @db.Uuid
+  event SchoolEvent @relation("SchoolEventReport_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  text String
+  writtenById String @db.Uuid
+  writtenBy Account @relation("SchoolEventReport_writtenBy", fields: [writtenById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, eventId])
+  @@index([writtenById])
+}
+
+model StudentAchievement {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentAchievement_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentAchievement_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  awardTypeId String? @db.Uuid
+  awardType ActivityAwardType? @relation("StudentAchievement_awardType", fields: [schoolId, awardTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  competition String?
+  level ActivityLevel
+  place String?
+  date DateTime @db.Date
+  note String?
+  eventId String? @db.Uuid
+  event SchoolEvent? @relation("StudentAchievement_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_achievement")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, date])
+  @@index([schoolId, level, date])
+  @@index([schoolId, awardTypeId])
+  @@index([schoolId, eventId])
+}
+
+// An earlier version of an achievement, written by the database (ACT-18).
+model StudentAchievementVersion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentAchievementVersion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  achievementId String @db.Uuid
+  achievement StudentAchievement @relation("StudentAchievementVersion_achievement", fields: [schoolId, achievementId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  version Int
+  studentId String @db.Uuid
+  student Student @relation("StudentAchievementVersion_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  awardTypeId String? @db.Uuid
+  awardType ActivityAwardType? @relation("StudentAchievementVersion_awardType", fields: [schoolId, awardTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  competition String?
+  level ActivityLevel
+  place String?
+  date DateTime @db.Date
+  note String?
+  eventId String? @db.Uuid
+  event SchoolEvent? @relation("StudentAchievementVersion_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  changedById String? @db.Uuid
+  changedBy Account? @relation("StudentAchievementVersion_changedBy", fields: [changedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, achievementId, version])
+  @@index([schoolId, studentId])
+  @@index([schoolId, awardTypeId])
+  @@index([schoolId, eventId])
+  @@index([changedById])
+}

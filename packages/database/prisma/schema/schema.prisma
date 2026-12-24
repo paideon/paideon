@@ -1,0 +1,14 @@
+// Paideon database. One file per module lives beside this one.
+// Records are withdrawn or cancelled, not deleted; foreign keys are NoAction so
+// that only the permanent deletion of a whole school (ADM-33) removes a graph.
+// Every relation between two school records includes schoolId, so a record of
+// one school can never refer to a record of another.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}

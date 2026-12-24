@@ -1,0 +1,581 @@
+enum TimetableSlotKind {
+  TEACHING
+  INTERVAL
+  OTHER
+}
+
+enum TimetableVersionState {
+  DRAFT
+  IN_REVIEW
+  ACCEPTED
+  PUBLISHED
+}
+
+enum TimetableEntryKind {
+  LESSON
+  ACTIVITY
+  SPLIT
+}
+
+enum TimetableSpecialDayState {
+  DRAFT
+  PUBLISHED
+  REMOVED
+}
+
+enum TimetableChangeKind {
+  SWAP
+  MOVE
+  CANCEL
+  EXTRA
+}
+
+enum TimetableCoverOutcome {
+  RELIEF_TEACHER
+  JOINED
+  SELF_STUDY
+  CANCELLED
+}
+
+model TimetablePattern {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetablePattern_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetablePatternDays TimetablePatternDay[] @relation("TimetablePatternDay_pattern")
+  timetableClassSetups TimetableClassSetup[] @relation("TimetableClassSetup_pattern")
+  timetableVersionClasses TimetableVersionClass[] @relation("TimetableVersionClass_pattern")
+  timetableVersionPeriods TimetableVersionPeriod[] @relation("TimetableVersionPeriod_pattern")
+
+  @@unique([schoolId, id])
+}
+
+// A weekday a pattern covers. A removed day or slot is kept while a timetable
+// points at it.
+model TimetablePatternDay {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetablePatternDay_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patternId String @db.Uuid
+  pattern TimetablePattern @relation("TimetablePatternDay_pattern", fields: [schoolId, patternId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  weekday CalendarWeekday
+  morningEnds DateTime @db.Time(0)
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableSlots TimetableSlot[] @relation("TimetableSlot_patternDay")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, patternId, weekday])
+}
+
+model TimetableSlot {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSlot_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patternDayId String @db.Uuid
+  patternDay TimetablePatternDay @relation("TimetableSlot_patternDay", fields: [schoolId, patternDayId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  kind TimetableSlotKind
+  name String?
+  startTime DateTime @db.Time(0)
+  endTime DateTime @db.Time(0)
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableVersionPeriods TimetableVersionPeriod[] @relation("TimetableVersionPeriod_slot")
+  timetableEntries TimetableEntry[] @relation("TimetableEntry_slot")
+  timetableChanges TimetableChange[] @relation("TimetableChange_newSlot")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, patternDayId])
+}
+
+model TimetableClassSetup {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableClassSetup_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("TimetableClassSetup_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  patternId String @db.Uuid
+  pattern TimetablePattern @relation("TimetableClassSetup_pattern", fields: [schoolId, patternId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  homeRoomId String? @db.Uuid
+  homeRoom Room? @relation("TimetableClassSetup_homeRoom", fields: [schoolId, homeRoomId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId])
+  @@index([schoolId, patternId])
+  @@index([schoolId, homeRoomId])
+}
+
+// The list of a grade, or the figures of a class (TIM-07).
+model TimetableSubjectPeriods {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSubjectPeriods_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("TimetableSubjectPeriods_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("TimetableSubjectPeriods_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("TimetableSubjectPeriods_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  periodsPerWeek Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, gradeId, subjectId])
+  @@unique([schoolId, classId, subjectId])
+  @@index([schoolId, subjectId])
+}
+
+model TimetableUnavailability {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableUnavailability_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("TimetableUnavailability_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  weekday CalendarWeekday
+  startTime DateTime @db.Time(0)
+  endTime DateTime @db.Time(0)
+  note String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, weekday])
+}
+
+model TimetableSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  freePeriodsAllowed Boolean @default(false)
+  // empty means no limit
+  dailyReliefLimit Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+model TimetableVersion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableVersion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sectionId String @db.Uuid
+  section Section @relation("TimetableVersion_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("TimetableVersion_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state TimetableVersionState @default(DRAFT)
+  revision Int @default(1)
+  copiedFromId String? @db.Uuid
+  copiedFrom TimetableVersion? @relation("TimetableVersion_copiedFrom", fields: [schoolId, copiedFromId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  reviewComments String?
+  reviewedById String? @db.Uuid
+  reviewedBy Account? @relation("TimetableVersion_reviewedBy", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  startDate DateTime? @db.Date
+  publishedById String? @db.Uuid
+  publishedBy Account? @relation("TimetableVersion_publishedBy", fields: [publishedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  publishedAt DateTime? @db.Timestamptz(3)
+  // Set when another version replaces this one before it starts (TIM-17).
+  replacedById String? @db.Uuid
+  replacedBy TimetableVersion? @relation("TimetableVersion_replacedBy", fields: [schoolId, replacedById], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableVersionsAsCopiedFrom TimetableVersion[] @relation("TimetableVersion_copiedFrom")
+  timetableVersionsAsReplacedBy TimetableVersion[] @relation("TimetableVersion_replacedBy")
+  timetableVersionClasses TimetableVersionClass[] @relation("TimetableVersionClass_version")
+  timetableVersionPeriods TimetableVersionPeriod[] @relation("TimetableVersionPeriod_version")
+  timetableEntries TimetableEntry[] @relation("TimetableEntry_version")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, sectionId, academicYearId, startDate])
+  @@index([schoolId, academicYearId])
+  @@index([schoolId, copiedFromId])
+  @@index([reviewedById])
+  @@index([publishedById])
+  @@index([schoolId, replacedById])
+}
+
+// The pattern each class used, kept at publication (TIM-17).
+model TimetableVersionClass {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableVersionClass_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  versionId String @db.Uuid
+  version TimetableVersion @relation("TimetableVersionClass_version", fields: [schoolId, versionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("TimetableVersionClass_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  patternId String @db.Uuid
+  pattern TimetablePattern @relation("TimetableVersionClass_pattern", fields: [schoolId, patternId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, versionId, classId])
+  @@index([schoolId, classId])
+  @@index([schoolId, patternId])
+}
+
+// The period times a version was published with, written by the database.
+model TimetableVersionPeriod {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableVersionPeriod_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  versionId String @db.Uuid
+  version TimetableVersion @relation("TimetableVersionPeriod_version", fields: [schoolId, versionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  patternId String @db.Uuid
+  pattern TimetablePattern @relation("TimetableVersionPeriod_pattern", fields: [schoolId, patternId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  slotId String @db.Uuid
+  slot TimetableSlot @relation("TimetableVersionPeriod_slot", fields: [schoolId, slotId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  weekday CalendarWeekday
+  kind TimetableSlotKind
+  name String?
+  startTime DateTime @db.Time(0)
+  endTime DateTime @db.Time(0)
+  morningEnds DateTime @db.Time(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, versionId, slotId])
+  @@index([schoolId, patternId])
+  @@index([schoolId, slotId])
+}
+
+model TimetableEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  versionId String @db.Uuid
+  version TimetableVersion @relation("TimetableEntry_version", fields: [schoolId, versionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  weekday CalendarWeekday
+  slotId String @db.Uuid
+  slot TimetableSlot @relation("TimetableEntry_slot", fields: [schoolId, slotId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  double Boolean @default(false)
+  kind TimetableEntryKind
+  // nofk: the same in each section of a shared entry (TIM-14)
+  sharedId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableParts TimetablePart[] @relation("TimetablePart_entry")
+  timetableChangesAsEntry TimetableChange[] @relation("TimetableChange_entry")
+  timetableChangesAsOtherEntry TimetableChange[] @relation("TimetableChange_otherEntry")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, versionId, weekday])
+  @@index([schoolId, sharedId])
+  @@index([schoolId, slotId])
+}
+
+// The lesson, activity or group of a weekly entry, a special day entry or an
+// extra lesson. Exactly one owner.
+model TimetablePart {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetablePart_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entryId String? @db.Uuid
+  entry TimetableEntry? @relation("TimetablePart_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  specialEntryId String? @db.Uuid
+  specialEntry TimetableSpecialEntry? @relation("TimetablePart_specialEntry", fields: [schoolId, specialEntryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  changeId String? @db.Uuid
+  change TimetableChange? @relation("TimetablePart_change", fields: [schoolId, changeId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String?
+  subjectId String? @db.Uuid
+  subject Subject? @relation("TimetablePart_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  roomId String? @db.Uuid
+  room Room? @relation("TimetablePart_room", fields: [schoolId, roomId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  medium Medium?
+  // nofk: group identity, used by Academics for its members
+  groupId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetablePartClasses TimetablePartClass[] @relation("TimetablePartClass_part")
+  timetablePartTeachers TimetablePartTeacher[] @relation("TimetablePartTeacher_part")
+  timetableCoverArrangementsAsPart TimetableCoverArrangement[] @relation("TimetableCoverArrangement_part")
+  timetableCoverArrangementsAsJoinedPart TimetableCoverArrangement[] @relation("TimetableCoverArrangement_joinedPart")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, entryId])
+  @@index([schoolId, specialEntryId])
+  @@index([schoolId, changeId])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, roomId])
+}
+
+model TimetablePartClass {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetablePartClass_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  partId String @db.Uuid
+  part TimetablePart @relation("TimetablePartClass_part", fields: [schoolId, partId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("TimetablePartClass_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, partId, classId])
+  @@index([schoolId, classId])
+}
+
+model TimetablePartTeacher {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetablePartTeacher_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  partId String @db.Uuid
+  part TimetablePart @relation("TimetablePartTeacher_part", fields: [schoolId, partId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("TimetablePartTeacher_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, partId, staffMemberId])
+  @@index([schoolId, staffMemberId])
+}
+
+model TimetableSpecialDay {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSpecialDay_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  name String
+  state TimetableSpecialDayState @default(DRAFT)
+  publishedById String? @db.Uuid
+  publishedBy Account? @relation("TimetableSpecialDay_publishedBy", fields: [publishedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  publishedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("TimetableSpecialDay_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableSpecialDayClasses TimetableSpecialDayClass[] @relation("TimetableSpecialDayClass_specialDay")
+  timetableSpecialEntries TimetableSpecialEntry[] @relation("TimetableSpecialEntry_specialDay")
+  timetableExtraDayChoices TimetableExtraDayChoice[] @relation("TimetableExtraDayChoice_specialDay")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, date])
+  @@index([publishedById])
+  @@index([removedById])
+}
+
+model TimetableSpecialDayClass {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSpecialDayClass_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  specialDayId String @db.Uuid
+  specialDay TimetableSpecialDay @relation("TimetableSpecialDayClass_specialDay", fields: [schoolId, specialDayId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("TimetableSpecialDayClass_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, specialDayId, classId])
+  @@index([schoolId, classId])
+}
+
+model TimetableSpecialEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableSpecialEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  specialDayId String @db.Uuid
+  specialDay TimetableSpecialDay @relation("TimetableSpecialEntry_specialDay", fields: [schoolId, specialDayId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  startTime DateTime @db.Time(0)
+  endTime DateTime @db.Time(0)
+  kind TimetableEntryKind
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableParts TimetablePart[] @relation("TimetablePart_specialEntry")
+  timetableChangesAsSpecialEntry TimetableChange[] @relation("TimetableChange_specialEntry")
+  timetableChangesAsOtherSpecialEntry TimetableChange[] @relation("TimetableChange_otherSpecialEntry")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, specialDayId])
+}
+
+// What a class follows on an extra school day (TIM-22).
+model TimetableExtraDayChoice {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableExtraDayChoice_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  calendarDateId String @db.Uuid
+  calendarDate CalendarDate @relation("TimetableExtraDayChoice_calendarDate", fields: [schoolId, calendarDateId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("TimetableExtraDayChoice_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  followsWeekday CalendarWeekday?
+  specialDayId String? @db.Uuid
+  specialDay TimetableSpecialDay? @relation("TimetableExtraDayChoice_specialDay", fields: [schoolId, specialDayId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, calendarDateId, classId])
+  @@index([schoolId, classId])
+  @@index([schoolId, specialDayId])
+}
+
+// A change for one date (TIM-25).
+model TimetableChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  kind TimetableChangeKind
+  entryId String? @db.Uuid
+  entry TimetableEntry? @relation("TimetableChange_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  specialEntryId String? @db.Uuid
+  specialEntry TimetableSpecialEntry? @relation("TimetableChange_specialEntry", fields: [schoolId, specialEntryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // The second lesson of a swap.
+  otherEntryId String? @db.Uuid
+  otherEntry TimetableEntry? @relation("TimetableChange_otherEntry", fields: [schoolId, otherEntryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  otherSpecialEntryId String? @db.Uuid
+  otherSpecialEntry TimetableSpecialEntry? @relation("TimetableChange_otherSpecialEntry", fields: [schoolId, otherSpecialEntryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  newSlotId String? @db.Uuid
+  newSlot TimetableSlot? @relation("TimetableChange_newSlot", fields: [schoolId, newSlotId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  newStartTime DateTime? @db.Time(0)
+  newEndTime DateTime? @db.Time(0)
+  newRoomId String? @db.Uuid
+  newRoom Room? @relation("TimetableChange_newRoom", fields: [schoolId, newRoomId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("TimetableChange_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  timetableParts TimetablePart[] @relation("TimetablePart_change")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, date])
+  @@index([schoolId, entryId])
+  @@index([schoolId, specialEntryId])
+  @@index([schoolId, otherEntryId])
+  @@index([schoolId, otherSpecialEntryId])
+  @@index([schoolId, newSlotId])
+  @@index([schoolId, newRoomId])
+  @@index([removedById])
+}
+
+// A teacher added by hand to those whose lessons need cover (TIM-26).
+model TimetableCoverNeed {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableCoverNeed_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("TimetableCoverNeed_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  // empty means the whole day
+  startTime DateTime? @db.Time(0)
+  endTime DateTime? @db.Time(0)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("TimetableCoverNeed_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, date])
+  @@index([schoolId, staffMemberId])
+  @@index([removedById])
+}
+
+model TimetableCoverArrangement {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("TimetableCoverArrangement_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  partId String @db.Uuid
+  part TimetablePart @relation("TimetableCoverArrangement_part", fields: [schoolId, partId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // empty when the lesson has no teacher
+  awayStaffId String? @db.Uuid
+  awayStaff StaffMember? @relation("TimetableCoverArrangement_awayStaff", fields: [schoolId, awayStaffId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  outcome TimetableCoverOutcome
+  // the relief teacher or self-study supervisor
+  staffMemberId String? @db.Uuid
+  staffMember StaffMember? @relation("TimetableCoverArrangement_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  joinedPartId String? @db.Uuid
+  joinedPart TimetablePart? @relation("TimetableCoverArrangement_joinedPart", fields: [schoolId, joinedPartId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  instructions String?
+  cancelledAt DateTime? @db.Timestamptz(3)
+  // empty when the system cancels it (TIM-29)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("TimetableCoverArrangement_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, date])
+  @@index([schoolId, staffMemberId, date])
+  @@index([schoolId, partId])
+  @@index([schoolId, awayStaffId])
+  @@index([schoolId, joinedPartId])
+  @@index([cancelledById])
+}

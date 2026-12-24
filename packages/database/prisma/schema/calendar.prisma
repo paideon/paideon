@@ -1,0 +1,372 @@
+// Also used by Timetable.
+enum CalendarWeekday {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum CalendarDateKind {
+  CLOSED
+  EXTRA_SCHOOL_DAY
+}
+
+enum CalendarProvidedCategory {
+  HOLIDAY
+  EXTRA_SCHOOL_DAY
+  TERM_DATE
+  EXAMINATION
+  SCHOOL_EVENT
+  SPORTS
+  CULTURAL
+  TRIP
+  MEETING
+  DEADLINE
+  SPECIAL_DAY
+}
+
+enum CalendarEntryState {
+  DRAFT
+  WAITING
+  PUBLISHED
+  CANCELLED
+}
+
+enum CalendarAudienceKind {
+  WHOLE_SCHOOL
+  STAFF
+  CHOSEN
+}
+
+enum CalendarRepeat {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum CalendarReminderUnit {
+  HOURS
+  DAYS
+}
+
+// The weekly school days (CAL-05).
+model CalendarSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  weeklyDays CalendarWeekday[] @default([MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+// A holiday or an extra school day. A removed one is kept but has no effect.
+model CalendarDate {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarDate_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  kind CalendarDateKind
+  name String
+  // otherwise the grades and classes listed
+  wholeSchool Boolean
+  nationalHolidayId String? @db.Uuid
+  nationalHoliday NationalHoliday? @relation("CalendarDate_nationalHoliday", fields: [nationalHolidayId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("CalendarDate_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  calendarDateGrades CalendarDateGrade[] @relation("CalendarDateGrade_calendarDate")
+  calendarDateClasses CalendarDateClass[] @relation("CalendarDateClass_calendarDate")
+  timetableExtraDayChoices TimetableExtraDayChoice[] @relation("TimetableExtraDayChoice_calendarDate")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, date])
+  @@index([nationalHolidayId])
+  @@index([removedById])
+}
+
+model CalendarDateGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarDateGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  calendarDateId String @db.Uuid
+  calendarDate CalendarDate @relation("CalendarDateGrade_calendarDate", fields: [schoolId, calendarDateId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("CalendarDateGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, calendarDateId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+model CalendarDateClass {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarDateClass_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  calendarDateId String @db.Uuid
+  calendarDate CalendarDate @relation("CalendarDateClass_calendarDate", fields: [schoolId, calendarDateId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("CalendarDateClass_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, calendarDateId, classId])
+  @@index([schoolId, classId])
+}
+
+// What the school decided about a published national holiday (CAL-09).
+model CalendarNationalHolidayDecision {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarNationalHolidayDecision_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  nationalHolidayId String @db.Uuid
+  nationalHoliday NationalHoliday @relation("CalendarNationalHolidayDecision_nationalHoliday", fields: [nationalHolidayId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // The published value the school was shown. Both empty means "removed".
+  publishedDate DateTime? @db.Date
+  publishedName String?
+  accepted Boolean
+  decidedById String @db.Uuid
+  decidedBy Account @relation("CalendarNationalHolidayDecision_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, nationalHolidayId, createdAt])
+  @@index([nationalHolidayId])
+  @@index([decidedById])
+}
+
+model CalendarCategory {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarCategory_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  colour String
+  provided Boolean @default(false)
+  // set only on the categories Paideon provides
+  providedKey CalendarProvidedCategory?
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  calendarEntries CalendarEntry[] @relation("CalendarEntry_category")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, providedKey])
+}
+
+// Only entries added in the calendar. Terms, examinations, events and personal
+// items are read from their own records (CAL-03, CAL-04).
+model CalendarEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  title String
+  categoryId String @db.Uuid
+  category CalendarCategory @relation("CalendarEntry_category", fields: [schoolId, categoryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state CalendarEntryState @default(DRAFT)
+  audienceKind CalendarAudienceKind
+  allDay Boolean
+  // School local time. The times are empty for a whole-day entry.
+  startDate DateTime @db.Date
+  startTime DateTime? @db.Time(0)
+  endDate DateTime @db.Date
+  endTime DateTime? @db.Time(0)
+  roomId String? @db.Uuid
+  room Room? @relation("CalendarEntry_room", fields: [schoolId, roomId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  placeText String?
+  organiserPersonId String? @db.Uuid
+  organiserPerson Person? @relation("CalendarEntry_organiserPerson", fields: [schoolId, organiserPersonId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  organiserText String?
+  description String?
+  repeats CalendarRepeat?
+  repeatUntil DateTime? @db.Date
+  // A change to a series applies only to occurrences that have not started
+  // (CAL-18): the old entry is ended before them and this one carries on.
+  continuesEntryId String? @db.Uuid
+  continuesEntry CalendarEntry? @relation("CalendarEntry_continuesEntry", fields: [schoolId, continuesEntryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  submittedAt DateTime? @db.Timestamptz(3)
+  submittedById String? @db.Uuid
+  submittedBy Account? @relation("CalendarEntry_submittedBy", fields: [submittedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  returnReason String?
+  publishedAt DateTime? @db.Timestamptz(3)
+  publishedById String? @db.Uuid
+  publishedBy Account? @relation("CalendarEntry_publishedBy", fields: [publishedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("CalendarEntry_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  calendarEntries CalendarEntry[] @relation("CalendarEntry_continuesEntry")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_entry")
+  calendarEntryFiles CalendarEntryFile[] @relation("CalendarEntryFile_entry")
+  calendarEntryReminders CalendarEntryReminder[] @relation("CalendarEntryReminder_entry")
+  calendarOccurrenceChanges CalendarOccurrenceChange[] @relation("CalendarOccurrenceChange_entry")
+  schoolEvent SchoolEvent? @relation("SchoolEvent_calendarEntry")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, startDate])
+  @@index([schoolId, state, startDate])
+  @@index([schoolId, categoryId])
+  @@index([schoolId, roomId])
+  @@index([schoolId, organiserPersonId])
+  @@index([schoolId, continuesEntryId])
+  @@index([submittedById])
+  @@index([publishedById])
+  @@index([cancelledById])
+}
+
+// One row for each section, grade, class, club, house or person of a CHOSEN audience.
+model CalendarEntryAudience {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarEntryAudience_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entryId String @db.Uuid
+  entry CalendarEntry @relation("CalendarEntryAudience_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  sectionId String? @db.Uuid
+  section Section? @relation("CalendarEntryAudience_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("CalendarEntryAudience_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("CalendarEntryAudience_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubId String? @db.Uuid
+  club Club? @relation("CalendarEntryAudience_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String? @db.Uuid
+  house House? @relation("CalendarEntryAudience_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  personId String? @db.Uuid
+  person Person? @relation("CalendarEntryAudience_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, entryId, sectionId])
+  @@unique([schoolId, entryId, gradeId])
+  @@unique([schoolId, entryId, classId])
+  @@unique([schoolId, entryId, clubId])
+  @@unique([schoolId, entryId, houseId])
+  @@unique([schoolId, entryId, personId])
+  @@index([schoolId, sectionId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, classId])
+  @@index([schoolId, clubId])
+  @@index([schoolId, houseId])
+  @@index([schoolId, personId])
+}
+
+model CalendarEntryFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarEntryFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entryId String @db.Uuid
+  entry CalendarEntry @relation("CalendarEntryFile_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("CalendarEntryFile_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("CalendarEntryFile_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, entryId, fileId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+model CalendarEntryReminder {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarEntryReminder_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entryId String @db.Uuid
+  entry CalendarEntry @relation("CalendarEntryReminder_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  amount Int
+  unit CalendarReminderUnit
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, entryId, unit, amount])
+}
+
+// One occurrence that differs from its series. An empty field is unchanged.
+model CalendarOccurrenceChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarOccurrenceChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entryId String @db.Uuid
+  entry CalendarEntry @relation("CalendarOccurrenceChange_entry", fields: [schoolId, entryId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  originalDate DateTime @db.Date
+  cancelled Boolean @default(false)
+  title String?
+  startDate DateTime? @db.Date
+  startTime DateTime? @db.Time(0)
+  endDate DateTime? @db.Date
+  endTime DateTime? @db.Time(0)
+  // Either of these replaces the place of the series.
+  roomId String? @db.Uuid
+  room Room? @relation("CalendarOccurrenceChange_room", fields: [schoolId, roomId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  placeText String?
+  description String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, entryId, originalDate])
+  @@index([schoolId, roomId])
+}
+
+// A private read-only link (CAL-24). Only a hash of the secret is stored.
+model CalendarLink {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CalendarLink_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personId String @db.Uuid
+  person Person @relation("CalendarLink_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  secretHash String @unique
+  turnedOffAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, personId])
+}

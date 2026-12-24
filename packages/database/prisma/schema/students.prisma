@@ -1,0 +1,611 @@
+enum PersonType {
+  STUDENT
+  TEACHER
+  STAFF
+}
+
+enum StudentState {
+  DRAFT
+  WAITING_FOR_APPROVAL
+  ACTIVE
+  LEFT
+}
+
+enum StudentSubmissionDecision {
+  WAITING
+  APPROVED
+  REJECTED
+}
+
+enum StudentChangeStatus {
+  WAITING
+  APPROVED
+  REJECTED
+  OUT_OF_DATE
+}
+
+enum StudentImportKind {
+  STUDENTS
+  PHOTOS
+}
+
+enum StudentImportStatus {
+  CHECKED
+  CONFIRMED
+}
+
+enum StudentPromotionStatus {
+  PREPARED
+  APPROVED
+  UNDONE
+}
+
+enum StudentPromotionOutcome {
+  PROMOTE
+  REPEAT
+  LEAVE
+}
+
+enum StudentLeaveKind {
+  TRANSFERRED
+  WITHDRAWN
+  COMPLETED_SCHOOL
+}
+
+enum StudentPriorState {
+  ACTIVE
+  DRAFT
+  SHORT_BORROWER_RECORD
+}
+
+enum StudentReturnOutcome {
+  OPEN
+  APPROVED
+  CANCELLED
+  ENDED_BY_LEAVING
+}
+
+// One record for each person. A student's or a teacher's own details are on
+// Student or StaffMember. The "required for approval" fields are checked by the
+// database when a record is sent or approved.
+model Person {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Person_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // <school code>-<STU|TCH|STF>-<five digits>, from PaideonIdCounter. Never changes.
+  paideonId String @unique
+  personType PersonType
+  fullName String
+  nameWithInitials String?
+  localNameLanguage LocalLanguage?
+  localName String?
+  dateOfBirth DateTime? @db.Date
+  gender Gender?
+  photoId String? @db.Uuid
+  photo StoredFile? @relation("Person_photo", fields: [schoolId, photoId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  schoolEmail String?
+  homeAddress String?
+  libraryCardNumber String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  account Account? @relation("Account_person")
+  grants Grant[] @relation("Grant_person")
+  student Student? @relation("Student_person")
+  staffMember StaffMember? @relation("StaffMember_person")
+  calendarEntries CalendarEntry[] @relation("CalendarEntry_organiserPerson")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_person")
+  calendarLinks CalendarLink[] @relation("CalendarLink_person")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_person")
+  libraryLoans LibraryLoan[] @relation("LibraryLoan_borrower")
+  libraryTemporaryLimits LibraryTemporaryLimit[] @relation("LibraryTemporaryLimit_borrower")
+  libraryReservations LibraryReservation[] @relation("LibraryReservation_borrower")
+  libraryBlocks LibraryBlock[] @relation("LibraryBlock_borrower")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, fullName])
+  @@index([schoolId, libraryCardNumber])
+  @@index([schoolId, photoId])
+}
+
+// Numbers are counted separately for each school and type, and never reused (STU-10).
+model PaideonIdCounter {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("PaideonIdCounter_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personType PersonType
+  lastNumber Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, personType])
+}
+
+// The Paideon IDs of discarded records, written by the database, never given again.
+model RetiredPaideonId {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("RetiredPaideonId_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  paideonId String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+}
+
+model Student {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Student_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personId String @unique @db.Uuid
+  person Person @relation("Student_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // The present number. All numbers are in StudentAdmissionNumber.
+  admissionNumber String
+  admissionDate DateTime? @db.Date
+  gradeAtAdmissionId String? @db.Uuid
+  gradeAtAdmission Grade? @relation("Student_gradeAtAdmission", fields: [schoolId, gradeAtAdmissionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  medium Medium?
+  // Empty while the person has only a short borrower record.
+  state StudentState?
+  everApproved Boolean @default(false)
+  beganAsShortRecord Boolean @default(false)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentAdmissionNumbers StudentAdmissionNumber[] @relation("StudentAdmissionNumber_student")
+  guardians Guardian[] @relation("Guardian_student")
+  classMemberships ClassMembership[] @relation("ClassMembership_student")
+  studentDocuments StudentDocument[] @relation("StudentDocument_student")
+  studentDocumentDeletions StudentDocumentDeletion[] @relation("StudentDocumentDeletion_student")
+  studentSubmissions StudentSubmission[] @relation("StudentSubmission_student")
+  studentEditors StudentEditor[] @relation("StudentEditor_student")
+  studentChangeRequests StudentChangeRequest[] @relation("StudentChangeRequest_student")
+  studentPromotionItems StudentPromotionItem[] @relation("StudentPromotionItem_student")
+  studentLeavings StudentLeaving[] @relation("StudentLeaving_student")
+  studentReturns StudentReturn[] @relation("StudentReturn_student")
+  attendanceMarks AttendanceMark[] @relation("AttendanceMark_student")
+  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequest_student")
+  attendancePlannedExcuses AttendancePlannedExcuse[] @relation("AttendancePlannedExcuse_student")
+  academicSubjectChoices AcademicSubjectChoice[] @relation("AcademicSubjectChoice_student")
+  academicChoiceSubmissions AcademicChoiceSubmission[] @relation("AcademicChoiceSubmission_student")
+  academicGroupPlacements AcademicGroupPlacement[] @relation("AcademicGroupPlacement_student")
+  academicWorkGroupMembers AcademicWorkGroupMember[] @relation("AcademicWorkGroupMember_student")
+  academicStudentWorks AcademicStudentWork[] @relation("AcademicStudentWork_student")
+  academicComments AcademicComment[] @relation("AcademicComment_student")
+  housePlacements HousePlacement[] @relation("HousePlacement_student")
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_student")
+  clubRequests ClubRequest[] @relation("ClubRequest_student")
+  clubMemberships ClubMembership[] @relation("ClubMembership_student")
+  clubSessionAttendances ClubSessionAttendance[] @relation("ClubSessionAttendance_student")
+  activityPositionHolders ActivityPositionHolder[] @relation("ActivityPositionHolder_student")
+  schoolEventRegistrations SchoolEventRegistration[] @relation("SchoolEventRegistration_student")
+  schoolEventConsents SchoolEventConsent[] @relation("SchoolEventConsent_student")
+  schoolEventItemEntrants SchoolEventItemEntrant[] @relation("SchoolEventItemEntrant_student")
+  schoolEventItemResults SchoolEventItemResult[] @relation("SchoolEventItemResult_student")
+  studentAchievements StudentAchievement[] @relation("StudentAchievement_student")
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_student")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, personId])
+  @@index([schoolId, state])
+  @@index([schoolId, admissionNumber])
+  @@index([schoolId, gradeAtAdmissionId])
+}
+
+model StudentAdmissionNumber {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentAdmissionNumber_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentAdmissionNumber_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  number String
+  from DateTime @db.Date
+  // empty for the present number
+  to DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+}
+
+model Guardian {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Guardian_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("Guardian_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  phone String
+  relationship String
+  isMainContact Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+}
+
+// startDate and endDate are both days in the class. An endDate one day before the
+// startDate means the membership never applied (a same-day move, or an undo).
+model ClassMembership {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClassMembership_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("ClassMembership_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("ClassMembership_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  // empty while current
+  endDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentPromotionItemsAsEndedMembership StudentPromotionItem[] @relation("StudentPromotionItem_endedMembership")
+  studentPromotionItemsAsStartedMembership StudentPromotionItem[] @relation("StudentPromotionItem_startedMembership")
+  studentLeavings StudentLeaving[] @relation("StudentLeaving_membership")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, startDate])
+  @@index([schoolId, classId, endDate])
+}
+
+model StudentDocumentType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentDocumentType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentDocuments StudentDocument[] @relation("StudentDocument_type")
+  studentDocumentDeletions StudentDocumentDeletion[] @relation("StudentDocumentDeletion_type")
+
+  @@unique([schoolId, id])
+}
+
+model StudentDocument {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentDocument_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentDocument_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type StudentDocumentType @relation("StudentDocument_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("StudentDocument_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("StudentDocument_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@index([schoolId, typeId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+// All that is kept of a permanently deleted document (STU-49).
+model StudentDocumentDeletion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentDocumentDeletion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentDocumentDeletion_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type StudentDocumentType @relation("StudentDocumentDeletion_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  deletedById String @db.Uuid
+  deletedBy Account @relation("StudentDocumentDeletion_deletedBy", fields: [deletedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deletedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@index([schoolId, typeId])
+  @@index([deletedById])
+}
+
+model StudentSubmission {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentSubmission_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentSubmission_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  submittedById String @db.Uuid
+  submittedBy Account @relation("StudentSubmission_submittedBy", fields: [submittedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decision StudentSubmissionDecision @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("StudentSubmission_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, decision, createdAt])
+  @@index([schoolId, studentId])
+  @@index([submittedById])
+  @@index([decidedById])
+}
+
+// Who created or edited the present Draft, so that none of them can approve it.
+// The database empties the list when the record is approved.
+model StudentEditor {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentEditor_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentEditor_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  accountId String @db.Uuid
+  account Account @relation("StudentEditor_account", fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, studentId, accountId])
+  @@index([accountId])
+}
+
+model StudentChangeRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentChangeRequest_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentChangeRequest_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  // field names and new values
+  changes Json
+  baseVersion Int
+  status StudentChangeStatus @default(WAITING)
+  requestedById String @db.Uuid
+  requestedBy Account @relation("StudentChangeRequest_requestedBy", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("StudentChangeRequest_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, createdAt])
+  @@index([schoolId, studentId])
+  @@index([requestedById])
+  @@index([decidedById])
+}
+
+// An import or a photo batch. Unconfirmed ones are removed, with their files,
+// after expiresAt.
+model StudentImport {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentImport_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  kind StudentImportKind
+  status StudentImportStatus @default(CHECKED)
+  // the spreadsheet; photo files are on the items
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StudentImport_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  expiresAt DateTime @db.Timestamptz(3)
+  confirmedById String? @db.Uuid
+  confirmedBy Account? @relation("StudentImport_confirmedBy", fields: [confirmedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentImportItems StudentImportItem[] @relation("StudentImportItem_import")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, expiresAt])
+  @@index([schoolId, fileId])
+  @@index([confirmedById])
+}
+
+// One spreadsheet row or one photo file, with its result.
+model StudentImportItem {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentImportItem_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  importId String @db.Uuid
+  import StudentImport @relation("StudentImportItem_import", fields: [schoolId, importId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  position Int
+  fileName String?
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StudentImportItem_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: matched or created record; the result is kept if it is discarded
+  studentId String? @db.Uuid
+  // the parsed row, saved on confirmation
+  data Json?
+  valid Boolean
+  errors Json @default("[]")
+  warnings Json @default("[]")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, importId, position])
+  @@index([schoolId, fileId])
+}
+
+model StudentPromotion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentPromotion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fromYearId String @db.Uuid
+  fromYear AcademicYear @relation("StudentPromotion_fromYear", fields: [schoolId, fromYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  toYearId String @db.Uuid
+  toYear AcademicYear @relation("StudentPromotion_toYear", fields: [schoolId, toYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  status StudentPromotionStatus @default(PREPARED)
+  approvedById String? @db.Uuid
+  approvedBy Account? @relation("StudentPromotion_approvedBy", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approvedAt DateTime? @db.Timestamptz(3)
+  undoneById String? @db.Uuid
+  undoneBy Account? @relation("StudentPromotion_undoneBy", fields: [undoneById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  undoneAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  studentPromotionItems StudentPromotionItem[] @relation("StudentPromotionItem_promotion")
+  studentLeavings StudentLeaving[] @relation("StudentLeaving_promotion")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, fromYearId])
+  @@index([schoolId, toYearId])
+  @@index([approvedById])
+  @@index([undoneById])
+}
+
+// outcome and toClass may be empty while preparing, never once approved.
+model StudentPromotionItem {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentPromotionItem_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promotionId String @db.Uuid
+  promotion StudentPromotion @relation("StudentPromotionItem_promotion", fields: [schoolId, promotionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentPromotionItem_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  // As at the preview, to notice a student who has changed since.
+  studentVersion Int
+  fromClassId String @db.Uuid
+  fromClass SchoolClass @relation("StudentPromotionItem_fromClass", fields: [schoolId, fromClassId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  outcome StudentPromotionOutcome?
+  toClassId String? @db.Uuid
+  toClass SchoolClass? @relation("StudentPromotionItem_toClass", fields: [schoolId, toClassId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  leaveKind StudentLeaveKind?
+  leaveReason String?
+  destinationSchool String?
+  // What approval changed, so that it can be undone.
+  endedMembershipId String? @db.Uuid
+  endedMembership ClassMembership? @relation("StudentPromotionItem_endedMembership", fields: [schoolId, endedMembershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startedMembershipId String? @db.Uuid
+  startedMembership ClassMembership? @relation("StudentPromotionItem_startedMembership", fields: [schoolId, startedMembershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, promotionId, studentId])
+  @@index([schoolId, studentId])
+  @@index([schoolId, fromClassId])
+  @@index([schoolId, toClassId])
+  @@index([schoolId, endedMembershipId])
+  @@index([schoolId, startedMembershipId])
+}
+
+model StudentLeaving {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentLeaving_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentLeaving_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  kind StudentLeaveKind
+  date DateTime @db.Date
+  reason String
+  destinationSchool String?
+  // when it came from a promotion
+  promotionId String? @db.Uuid
+  promotion StudentPromotion? @relation("StudentLeaving_promotion", fields: [schoolId, promotionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  fromState StudentPriorState
+  // The class it closed, restored by an undo.
+  membershipId String? @db.Uuid
+  membership ClassMembership? @relation("StudentLeaving_membership", fields: [schoolId, membershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  undoneAt DateTime? @db.Timestamptz(3)
+  undoneById String? @db.Uuid
+  undoneBy Account? @relation("StudentLeaving_undoneBy", fields: [undoneById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  undoReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, createdAt])
+  @@index([schoolId, kind, date])
+  @@index([schoolId, promotionId])
+  @@index([schoolId, membershipId])
+  @@index([undoneById])
+}
+
+model StudentReturn {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentReturn_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("StudentReturn_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  // the record as it was, used to cancel the return
+  before Json
+  newAdmissionNumber String?
+  outcome StudentReturnOutcome @default(OPEN)
+  endedById String? @db.Uuid
+  endedBy Account? @relation("StudentReturn_endedBy", fields: [endedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  endedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@index([endedById])
+}
+
+model StudentSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StudentSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // STU-03. Empty until the school chooses one; the default is Grade 6 (order 6).
+  firstEmailGradeId String? @db.Uuid
+  firstEmailGrade Grade? @relation("StudentSettings_firstEmailGrade", fields: [schoolId, firstEmailGradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+  @@index([schoolId, firstEmailGradeId])
+}

@@ -1,0 +1,601 @@
+enum LibraryCopyCondition {
+  GOOD
+  FAIR
+  POOR
+}
+
+enum LibraryCopyStatus {
+  AVAILABLE
+  ON_LOAN
+  ON_HOLD
+  LOST
+  DAMAGED
+  WITHDRAWN
+}
+
+enum LibraryImportStatus {
+  CHECKED
+  CONFIRMED
+}
+
+enum LibraryLoanStatus {
+  OPEN
+  RETURNED
+  LOST
+  UNDONE
+}
+
+enum LibraryReservationStatus {
+  WAITING
+  READY
+  COLLECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum LibraryCopyEventType {
+  LOST
+  DAMAGED
+  REPAIRED
+  FOUND
+  WITHDRAWN
+  RESTORED
+}
+
+// One record for each school; a school without one uses the defaults (LIB-12 to
+// LIB-14, LIB-18, LIB-49, LIB-53, LIB-59, LIB-74).
+model LibrarySettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibrarySettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentLoanLimit Int @default(2)
+  staffLoanLimit Int @default(10)
+  loanLengthDays Int @default(14)
+  renewalLimit Int @default(1)
+  holdSchoolDays Int @default(3)
+  reservationLimit Int @default(2)
+  overdueStopsBorrowing Boolean @default(false)
+  finesEnabled Boolean @default(false)
+  fineDailyAmount Decimal? @db.Decimal(14, 2)
+  fineGraceDays Int?
+  fineMaximumPerLoan Decimal? @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+model LibraryCategory {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryCategory_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryTitles LibraryTitle[] @relation("LibraryTitle_category")
+
+  @@unique([schoolId, id])
+}
+
+model LibraryShelf {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryShelf_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryCopies LibraryCopy[] @relation("LibraryCopy_shelf")
+  libraryStocktakeShelfs LibraryStocktakeShelf[] @relation("LibraryStocktakeShelf_shelf")
+  libraryStocktakeScans LibraryStocktakeScan[] @relation("LibraryStocktakeScan_shelf")
+
+  @@unique([schoolId, id])
+}
+
+model LibraryTitle {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryTitle_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  title String
+  authors String[]
+  categoryId String @db.Uuid
+  category LibraryCategory @relation("LibraryTitle_category", fields: [schoolId, categoryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  isbn String?
+  publisher String?
+  publicationYear Int?
+  language String?
+  description String?
+  coverId String? @db.Uuid
+  cover StoredFile? @relation("LibraryTitle_cover", fields: [schoolId, coverId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  deweyNumber String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  reviewedById String? @db.Uuid
+  reviewedBy Account? @relation("LibraryTitle_reviewedBy", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryCopies LibraryCopy[] @relation("LibraryCopy_title")
+  libraryImportRows LibraryImportRow[] @relation("LibraryImportRow_title")
+  libraryReservations LibraryReservation[] @relation("LibraryReservation_title")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, title])
+  @@index([schoolId, isbn])
+  @@index([schoolId, categoryId])
+  @@index([schoolId, coverId])
+  @@index([reviewedById])
+}
+
+// Book numbers are counted for each school and never reused (LIB-23).
+model LibraryBarcodeCounter {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryBarcodeCounter_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lastNumber Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
+
+// A barcode with no copy is a pre-printed label that has not been linked.
+model LibraryBarcode {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryBarcode_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  number String @unique
+  issuedAt DateTime @default(now()) @db.Timestamptz(3)
+  issuedById String @db.Uuid
+  issuedBy Account @relation("LibraryBarcode_issuedBy", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryCopy LibraryCopy? @relation("LibraryCopy_barcode")
+
+  @@unique([schoolId, id])
+  @@index([issuedById])
+}
+
+model LibraryCopy {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryCopy_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  titleId String @db.Uuid
+  title LibraryTitle @relation("LibraryCopy_title", fields: [schoolId, titleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  barcodeId String @unique @db.Uuid
+  barcode LibraryBarcode @relation("LibraryCopy_barcode", fields: [schoolId, barcodeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  shelfId String @db.Uuid
+  shelf LibraryShelf @relation("LibraryCopy_shelf", fields: [schoolId, shelfId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  condition LibraryCopyCondition
+  status LibraryCopyStatus @default(AVAILABLE)
+  forBorrowing Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryImportRows LibraryImportRow[] @relation("LibraryImportRow_copy")
+  libraryLoans LibraryLoan[] @relation("LibraryLoan_copy")
+  libraryReservations LibraryReservation[] @relation("LibraryReservation_heldCopy")
+  libraryCopyEventsAsCopy LibraryCopyEvent[] @relation("LibraryCopyEvent_copy")
+  libraryCopyEventsAsReplacementCopy LibraryCopyEvent[] @relation("LibraryCopyEvent_replacementCopy")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, barcodeId])
+  @@index([schoolId, titleId, status])
+  @@index([schoolId, shelfId])
+}
+
+model LibraryImport {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryImport_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("LibraryImport_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  status LibraryImportStatus @default(CHECKED)
+  confirmedById String? @db.Uuid
+  confirmedBy Account? @relation("LibraryImport_confirmedBy", fields: [confirmedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryImportRows LibraryImportRow[] @relation("LibraryImportRow_import")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, fileId])
+  @@index([confirmedById])
+}
+
+// One row is one copy: its values, errors and, once saved, what it created.
+model LibraryImportRow {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryImportRow_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  importId String @db.Uuid
+  import LibraryImport @relation("LibraryImportRow_import", fields: [schoolId, importId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  position Int
+  data Json
+  valid Boolean
+  errors Json @default("[]")
+  titleId String? @db.Uuid
+  title LibraryTitle? @relation("LibraryImportRow_title", fields: [schoolId, titleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  copyId String? @db.Uuid
+  copy LibraryCopy? @relation("LibraryImportRow_copy", fields: [schoolId, copyId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, importId, position])
+  @@index([schoolId, titleId])
+  @@index([schoolId, copyId])
+}
+
+model LibraryLoan {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryLoan_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  copyId String @db.Uuid
+  copy LibraryCopy @relation("LibraryLoan_copy", fields: [schoolId, copyId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  borrowerId String @db.Uuid
+  borrower Person @relation("LibraryLoan_borrower", fields: [schoolId, borrowerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // The real date and time; createdAt is when it was entered.
+  issuedAt DateTime @db.Timestamptz(3)
+  issuedById String @db.Uuid
+  issuedBy Account @relation("LibraryLoan_issuedBy", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dueDate DateTime @db.Date
+  status LibraryLoanStatus @default(OPEN)
+  returnedAt DateTime? @db.Timestamptz(3)
+  returnedById String? @db.Uuid
+  returnedBy Account? @relation("LibraryLoan_returnedBy", fields: [returnedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // kept by the database
+  renewalCount Int @default(0)
+  overrideReason String?
+  overriddenRules String[] @default([])
+  enteredLater Boolean @default(false)
+  undoneAt DateTime? @db.Timestamptz(3)
+  undoneById String? @db.Uuid
+  undoneBy Account? @relation("LibraryLoan_undoneBy", fields: [undoneById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // How things were before the issue, so that an undo can restore them (LIB-40).
+  // All four are written by the database.
+  copyStatusBefore LibraryCopyStatus @default(AVAILABLE)
+  // the one this issue collects
+  reservationId String? @db.Uuid
+  reservation LibraryReservation? @relation("LibraryLoan_reservation", fields: [schoolId, reservationId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // held for another person (LIB-77)
+  displacedReservationId String? @db.Uuid
+  displacedReservation LibraryReservation? @relation("LibraryLoan_displacedReservation", fields: [schoolId, displacedReservationId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  displacedHoldUntil DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryRenewals LibraryRenewal[] @relation("LibraryRenewal_loan")
+  libraryExtraLoan LibraryExtraLoan? @relation("LibraryExtraLoan_loan")
+  libraryCopyEvents LibraryCopyEvent[] @relation("LibraryCopyEvent_loan")
+  libraryFine LibraryFine? @relation("LibraryFine_loan")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, borrowerId, status])
+  @@index([schoolId, status, dueDate])
+  @@index([schoolId, copyId, createdAt])
+  @@index([schoolId, issuedAt])
+  @@index([issuedById])
+  @@index([returnedById])
+  @@index([undoneById])
+  @@index([schoolId, reservationId])
+  @@index([schoolId, displacedReservationId])
+}
+
+model LibraryRenewal {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryRenewal_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  loanId String @db.Uuid
+  loan LibraryLoan @relation("LibraryRenewal_loan", fields: [schoolId, loanId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  renewedAt DateTime @default(now()) @db.Timestamptz(3)
+  renewedById String @db.Uuid
+  renewedBy Account @relation("LibraryRenewal_renewedBy", fields: [renewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // written by the database
+  previousDueDate DateTime @db.Date
+  newDueDate DateTime @db.Date
+  enteredLater Boolean @default(false)
+  overrideReason String?
+  overriddenRules String[] @default([])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, loanId])
+  @@index([renewedById])
+}
+
+// The one extra loan of a one-off exception (LIB-50).
+model LibraryExtraLoan {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryExtraLoan_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  loanId String @unique @db.Uuid
+  loan LibraryLoan @relation("LibraryExtraLoan_loan", fields: [schoolId, loanId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  reason String
+  approvedById String @db.Uuid
+  approvedBy Account @relation("LibraryExtraLoan_approvedBy", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, loanId])
+  @@index([approvedById])
+}
+
+model LibraryTemporaryLimit {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryTemporaryLimit_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  borrowerId String @db.Uuid
+  borrower Person @relation("LibraryTemporaryLimit_borrower", fields: [schoolId, borrowerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  limit Int
+  reason String
+  approvedById String @db.Uuid
+  approvedBy Account @relation("LibraryTemporaryLimit_approvedBy", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // the last day it applies
+  endDate DateTime @db.Date
+  endedEarlyAt DateTime? @db.Timestamptz(3)
+  endedEarlyById String? @db.Uuid
+  endedEarlyBy Account? @relation("LibraryTemporaryLimit_endedEarlyBy", fields: [endedEarlyById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, borrowerId])
+  @@index([approvedById])
+  @@index([endedEarlyById])
+}
+
+model LibraryReservation {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryReservation_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  titleId String @db.Uuid
+  title LibraryTitle @relation("LibraryReservation_title", fields: [schoolId, titleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  borrowerId String @db.Uuid
+  borrower Person @relation("LibraryReservation_borrower", fields: [schoolId, borrowerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  placedAt DateTime @default(now()) @db.Timestamptz(3)
+  placedById String @db.Uuid
+  placedBy Account @relation("LibraryReservation_placedBy", fields: [placedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status LibraryReservationStatus @default(WAITING)
+  heldCopyId String? @db.Uuid
+  heldCopy LibraryCopy? @relation("LibraryReservation_heldCopy", fields: [schoolId, heldCopyId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // the last day to collect
+  holdUntil DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryLoansAsReservation LibraryLoan[] @relation("LibraryLoan_reservation")
+  libraryLoansAsDisplacedReservation LibraryLoan[] @relation("LibraryLoan_displacedReservation")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, titleId, status, placedAt])
+  @@index([schoolId, borrowerId, status])
+  @@index([placedById])
+  @@index([schoolId, heldCopyId])
+}
+
+model LibraryCopyEvent {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryCopyEvent_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  copyId String @db.Uuid
+  copy LibraryCopy @relation("LibraryCopyEvent_copy", fields: [schoolId, copyId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  type LibraryCopyEventType
+  note String?
+  // the loan it happened during
+  loanId String? @db.Uuid
+  loan LibraryLoan? @relation("LibraryCopyEvent_loan", fields: [schoolId, loanId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  replacementNote String?
+  replacementCopyId String? @db.Uuid
+  replacementCopy LibraryCopy? @relation("LibraryCopyEvent_replacementCopy", fields: [schoolId, replacementCopyId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  replacementRecordedAt DateTime? @db.Timestamptz(3)
+  replacementRecordedById String? @db.Uuid
+  replacementRecordedBy Account? @relation("LibraryCopyEvent_replacementRecordedBy", fields: [replacementRecordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryBlocks LibraryBlock[] @relation("LibraryBlock_copyEvent")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, copyId, createdAt])
+  @@index([schoolId, type, createdAt])
+  @@index([schoolId, loanId])
+  @@index([schoolId, replacementCopyId])
+  @@index([replacementRecordedById])
+}
+
+model LibraryBlock {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryBlock_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  borrowerId String @db.Uuid
+  borrower Person @relation("LibraryBlock_borrower", fields: [schoolId, borrowerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // a lost or damaged record
+  copyEventId String @db.Uuid
+  copyEvent LibraryCopyEvent @relation("LibraryBlock_copyEvent", fields: [schoolId, copyEventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  note String?
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("LibraryBlock_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  removalReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, borrowerId, removedAt])
+  @@index([schoolId, copyEventId])
+  @@index([removedById])
+}
+
+model LibraryFine {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryFine_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  loanId String @unique @db.Uuid
+  loan LibraryLoan @relation("LibraryFine_loan", fields: [schoolId, loanId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  lateSchoolDays Int
+  dailyAmount Decimal @db.Decimal(14, 2)
+  amount Decimal @db.Decimal(14, 2)
+  cancelledAmount Decimal? @db.Decimal(14, 2)
+  cancelReason String?
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("LibraryFine_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryFinePayments LibraryFinePayment[] @relation("LibraryFinePayment_fine")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, loanId])
+  @@index([cancelledById])
+}
+
+// The days on which fines were on (LIB-78). Written by the database when the
+// setting changes. A toDate one day before fromDate is a period that counts nothing.
+model LibraryFinePeriod {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryFinePeriod_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fromDate DateTime @db.Date
+  // empty while fines are on
+  toDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+}
+
+model LibraryFinePayment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryFinePayment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fineId String @db.Uuid
+  fine LibraryFine @relation("LibraryFinePayment_fine", fields: [schoolId, fineId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  paidAt DateTime @db.Timestamptz(3)
+  recordedById String @db.Uuid
+  recordedBy Account @relation("LibraryFinePayment_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, fineId])
+  @@index([recordedById])
+}
+
+model LibraryStocktake {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryStocktake_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  finishedAt DateTime? @db.Timestamptz(3)
+  finishedById String? @db.Uuid
+  finishedBy Account? @relation("LibraryStocktake_finishedBy", fields: [finishedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  libraryStocktakeShelfs LibraryStocktakeShelf[] @relation("LibraryStocktakeShelf_stocktake")
+  libraryStocktakeScans LibraryStocktakeScan[] @relation("LibraryStocktakeScan_stocktake")
+
+  @@unique([schoolId, id])
+  @@index([finishedById])
+}
+
+// The chosen shelves. No rows means the whole library.
+model LibraryStocktakeShelf {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryStocktakeShelf_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stocktakeId String @db.Uuid
+  stocktake LibraryStocktake @relation("LibraryStocktakeShelf_stocktake", fields: [schoolId, stocktakeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  shelfId String @db.Uuid
+  shelf LibraryShelf @relation("LibraryStocktakeShelf_shelf", fields: [schoolId, shelfId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, stocktakeId, shelfId])
+  @@index([schoolId, shelfId])
+}
+
+model LibraryStocktakeScan {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("LibraryStocktakeScan_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stocktakeId String @db.Uuid
+  stocktake LibraryStocktake @relation("LibraryStocktakeScan_stocktake", fields: [schoolId, stocktakeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // as scanned, known or not
+  barcode String
+  // where it was found
+  shelfId String @db.Uuid
+  shelf LibraryShelf @relation("LibraryStocktakeScan_shelf", fields: [schoolId, shelfId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, stocktakeId, barcode])
+  @@index([schoolId, shelfId])
+}

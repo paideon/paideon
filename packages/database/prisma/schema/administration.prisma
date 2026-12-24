@@ -1,0 +1,1231 @@
+enum LocalLanguage {
+  SINHALA
+  TAMIL
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum Medium {
+  SINHALA
+  TAMIL
+  ENGLISH
+}
+
+enum SchoolStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SchoolExportStatus {
+  PREPARING
+  READY
+  FAILED
+}
+
+enum SchoolDeletionStatus {
+  WAITING
+  CANCELLED
+  DONE
+}
+
+enum PlatformNoticeAudience {
+  ADMINISTRATORS
+  EVERYONE
+}
+
+enum PlatformNoticeState {
+  POSTED
+  WITHDRAWN
+}
+
+enum PlatformErrorKind {
+  REQUEST_ERROR
+  JOB_FAILURE
+}
+
+enum AccountKind {
+  SCHOOL
+  PLATFORM
+}
+
+enum EmailLinkPurpose {
+  ACTIVATION
+  PASSWORD_RESET
+}
+
+enum ScopeKind {
+  OWN_RECORD
+  CLASS
+  GRADE
+  STREAM
+  SECTION
+  SUBJECT
+  HOUSE
+  CLUB
+  EVENT
+  DEPARTMENT
+  SCHOOL
+}
+
+enum GrantSource {
+  SINGLE
+  PRESET
+  ASSIGNMENT
+}
+
+// The kinds of assignment that create grants. A school chooses the preset of the
+// first three (PUT /access/assignment-presets); the rest use the provided one.
+enum AssignmentKind {
+  CLASS_TEACHER
+  SUBJECT_TEACHER
+  SECTION_HEAD
+  SUBJECT_COORDINATOR
+  DEPARTMENT_HEAD
+  TEACHER_IN_CHARGE
+  RELIEF_CLASS_TEACHER
+}
+
+enum ActorKind {
+  SCHOOL_USER
+  PLATFORM_ADMIN
+  SYSTEM
+}
+
+// Every school code ever used. Rows are never deleted, so the code of a deleted
+// school cannot be used again (ADM-03, ADM-33).
+model SchoolCode {
+  code String @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // Back-relations
+  school School? @relation("School_codeRecord")
+}
+
+model School {
+  id String @id @default(uuid(7)) @db.Uuid
+  code String @unique
+  codeRecord SchoolCode @relation("School_codeRecord", fields: [code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  name String
+  localNameLanguage LocalLanguage?
+  localName String?
+  // nofk: StoredFile of this school; checked by trigger to avoid a cycle
+  logoFileId String? @db.Uuid
+  address String?
+  phone String?
+  email String?
+  brandColour String?
+  status SchoolStatus @default(ACTIVE)
+  suspendedAt DateTime? @db.Timestamptz(3)
+  suspensionReason String?
+  storageLimitGb Int @default(20)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  platformNoticeSchools PlatformNoticeSchool[] @relation("PlatformNoticeSchool_school")
+  accounts Account[] @relation("Account_school")
+  idempotencyKeys IdempotencyKey[] @relation("IdempotencyKey_school")
+  academicYears AcademicYear[] @relation("AcademicYear_school")
+  terms Term[] @relation("Term_school")
+  grades Grade[] @relation("Grade_school")
+  streams Stream[] @relation("Stream_school")
+  sections Section[] @relation("Section_school")
+  sectionGrades SectionGrade[] @relation("SectionGrade_school")
+  sectionStreams SectionStream[] @relation("SectionStream_school")
+  schoolClasses SchoolClass[] @relation("SchoolClass_school")
+  subjects Subject[] @relation("Subject_school")
+  subjectGrades SubjectGrade[] @relation("SubjectGrade_school")
+  rooms Room[] @relation("Room_school")
+  presets Preset[] @relation("Preset_school")
+  presetItems PresetItem[] @relation("PresetItem_school")
+  assignmentPresets AssignmentPreset[] @relation("AssignmentPreset_school")
+  grants Grant[] @relation("Grant_school")
+  grantScopeGrades GrantScopeGrade[] @relation("GrantScopeGrade_school")
+  storedFiles StoredFile[] @relation("StoredFile_school")
+  activityEntries ActivityEntry[] @relation("ActivityEntry_school")
+  persons Person[] @relation("Person_school")
+  paideonIdCounters PaideonIdCounter[] @relation("PaideonIdCounter_school")
+  retiredPaideonIds RetiredPaideonId[] @relation("RetiredPaideonId_school")
+  students Student[] @relation("Student_school")
+  studentAdmissionNumbers StudentAdmissionNumber[] @relation("StudentAdmissionNumber_school")
+  guardians Guardian[] @relation("Guardian_school")
+  classMemberships ClassMembership[] @relation("ClassMembership_school")
+  studentDocumentTypes StudentDocumentType[] @relation("StudentDocumentType_school")
+  studentDocuments StudentDocument[] @relation("StudentDocument_school")
+  studentDocumentDeletions StudentDocumentDeletion[] @relation("StudentDocumentDeletion_school")
+  studentSubmissions StudentSubmission[] @relation("StudentSubmission_school")
+  studentEditors StudentEditor[] @relation("StudentEditor_school")
+  studentChangeRequests StudentChangeRequest[] @relation("StudentChangeRequest_school")
+  studentImports StudentImport[] @relation("StudentImport_school")
+  studentImportItems StudentImportItem[] @relation("StudentImportItem_school")
+  studentPromotions StudentPromotion[] @relation("StudentPromotion_school")
+  studentPromotionItems StudentPromotionItem[] @relation("StudentPromotionItem_school")
+  studentLeavings StudentLeaving[] @relation("StudentLeaving_school")
+  studentReturns StudentReturn[] @relation("StudentReturn_school")
+  studentSettings StudentSettings? @relation("StudentSettings_school")
+  staffEmploymentTypes StaffEmploymentType[] @relation("StaffEmploymentType_school")
+  staffMembers StaffMember[] @relation("StaffMember_school")
+  staffEmployeeIdHistories StaffEmployeeIdHistory[] @relation("StaffEmployeeIdHistory_school")
+  staffTypeChanges StaffTypeChange[] @relation("StaffTypeChange_school")
+  staffQualifications StaffQualification[] @relation("StaffQualification_school")
+  staffDocumentTypes StaffDocumentType[] @relation("StaffDocumentType_school")
+  staffDocuments StaffDocument[] @relation("StaffDocument_school")
+  staffDocumentDeletions StaffDocumentDeletion[] @relation("StaffDocumentDeletion_school")
+  staffSubmissions StaffSubmission[] @relation("StaffSubmission_school")
+  staffEditors StaffEditor[] @relation("StaffEditor_school")
+  staffChangeRequests StaffChangeRequest[] @relation("StaffChangeRequest_school")
+  staffImports StaffImport[] @relation("StaffImport_school")
+  staffImportItems StaffImportItem[] @relation("StaffImportItem_school")
+  classTeacherAssignments ClassTeacherAssignment[] @relation("ClassTeacherAssignment_school")
+  subjectAssignments SubjectAssignment[] @relation("SubjectAssignment_school")
+  sectionHeadAssignments SectionHeadAssignment[] @relation("SectionHeadAssignment_school")
+  coordinatorAssignments CoordinatorAssignment[] @relation("CoordinatorAssignment_school")
+  coordinatorAssignmentGrades CoordinatorAssignmentGrade[] @relation("CoordinatorAssignmentGrade_school")
+  staffAttendanceDays StaffAttendanceDay[] @relation("StaffAttendanceDay_school")
+  staffLeaveTypes StaffLeaveType[] @relation("StaffLeaveType_school")
+  staffLeaveRequests StaffLeaveRequest[] @relation("StaffLeaveRequest_school")
+  staffLeaveChanges StaffLeaveChange[] @relation("StaffLeaveChange_school")
+  staffLeavings StaffLeaving[] @relation("StaffLeaving_school")
+  staffReturns StaffReturn[] @relation("StaffReturn_school")
+  staffPerformanceNotes StaffPerformanceNote[] @relation("StaffPerformanceNote_school")
+  staffPerformanceNoteVersions StaffPerformanceNoteVersion[] @relation("StaffPerformanceNoteVersion_school")
+  staffSettings StaffSettings? @relation("StaffSettings_school")
+  calendarSettings CalendarSettings? @relation("CalendarSettings_school")
+  calendarDates CalendarDate[] @relation("CalendarDate_school")
+  calendarDateGrades CalendarDateGrade[] @relation("CalendarDateGrade_school")
+  calendarDateClasses CalendarDateClass[] @relation("CalendarDateClass_school")
+  calendarNationalHolidayDecisions CalendarNationalHolidayDecision[] @relation("CalendarNationalHolidayDecision_school")
+  calendarCategories CalendarCategory[] @relation("CalendarCategory_school")
+  calendarEntries CalendarEntry[] @relation("CalendarEntry_school")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_school")
+  calendarEntryFiles CalendarEntryFile[] @relation("CalendarEntryFile_school")
+  calendarEntryReminders CalendarEntryReminder[] @relation("CalendarEntryReminder_school")
+  calendarOccurrenceChanges CalendarOccurrenceChange[] @relation("CalendarOccurrenceChange_school")
+  calendarLinks CalendarLink[] @relation("CalendarLink_school")
+  timetablePatterns TimetablePattern[] @relation("TimetablePattern_school")
+  timetablePatternDays TimetablePatternDay[] @relation("TimetablePatternDay_school")
+  timetableSlots TimetableSlot[] @relation("TimetableSlot_school")
+  timetableClassSetups TimetableClassSetup[] @relation("TimetableClassSetup_school")
+  timetableSubjectPeriodses TimetableSubjectPeriods[] @relation("TimetableSubjectPeriods_school")
+  timetableUnavailabilities TimetableUnavailability[] @relation("TimetableUnavailability_school")
+  timetableSettings TimetableSettings? @relation("TimetableSettings_school")
+  timetableVersions TimetableVersion[] @relation("TimetableVersion_school")
+  timetableVersionClasses TimetableVersionClass[] @relation("TimetableVersionClass_school")
+  timetableVersionPeriods TimetableVersionPeriod[] @relation("TimetableVersionPeriod_school")
+  timetableEntries TimetableEntry[] @relation("TimetableEntry_school")
+  timetableParts TimetablePart[] @relation("TimetablePart_school")
+  timetablePartClasses TimetablePartClass[] @relation("TimetablePartClass_school")
+  timetablePartTeachers TimetablePartTeacher[] @relation("TimetablePartTeacher_school")
+  timetableSpecialDays TimetableSpecialDay[] @relation("TimetableSpecialDay_school")
+  timetableSpecialDayClasses TimetableSpecialDayClass[] @relation("TimetableSpecialDayClass_school")
+  timetableSpecialEntries TimetableSpecialEntry[] @relation("TimetableSpecialEntry_school")
+  timetableExtraDayChoices TimetableExtraDayChoice[] @relation("TimetableExtraDayChoice_school")
+  timetableChanges TimetableChange[] @relation("TimetableChange_school")
+  timetableCoverNeeds TimetableCoverNeed[] @relation("TimetableCoverNeed_school")
+  timetableCoverArrangements TimetableCoverArrangement[] @relation("TimetableCoverArrangement_school")
+  attendanceRegisters AttendanceRegister[] @relation("AttendanceRegister_school")
+  attendanceMarks AttendanceMark[] @relation("AttendanceMark_school")
+  attendanceMarkChanges AttendanceMarkChange[] @relation("AttendanceMarkChange_school")
+  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequest_school")
+  attendancePlannedExcuses AttendancePlannedExcuse[] @relation("AttendancePlannedExcuse_school")
+  registerReliefAssignments RegisterReliefAssignment[] @relation("RegisterReliefAssignment_school")
+  attendanceSettingses AttendanceSettings[] @relation("AttendanceSettings_school")
+  academicSettings AcademicSettings? @relation("AcademicSettings_school")
+  academicSubjectLists AcademicSubjectList[] @relation("AcademicSubjectList_school")
+  academicChoiceGroups AcademicChoiceGroup[] @relation("AcademicChoiceGroup_school")
+  academicSubjectListEntries AcademicSubjectListEntry[] @relation("AcademicSubjectListEntry_school")
+  academicBlockedPairs AcademicBlockedPair[] @relation("AcademicBlockedPair_school")
+  academicSubjectChoices AcademicSubjectChoice[] @relation("AcademicSubjectChoice_school")
+  academicChoicePeriods AcademicChoicePeriod[] @relation("AcademicChoicePeriod_school")
+  academicChoiceSubmissions AcademicChoiceSubmission[] @relation("AcademicChoiceSubmission_school")
+  academicChoiceSubmissionSubjects AcademicChoiceSubmissionSubject[] @relation("AcademicChoiceSubmissionSubject_school")
+  academicGroupPlacements AcademicGroupPlacement[] @relation("AcademicGroupPlacement_school")
+  academicSyllabuses AcademicSyllabus[] @relation("AcademicSyllabus_school")
+  academicSyllabusUnits AcademicSyllabusUnit[] @relation("AcademicSyllabusUnit_school")
+  academicSyllabusTopics AcademicSyllabusTopic[] @relation("AcademicSyllabusTopic_school")
+  academicCoverages AcademicCoverage[] @relation("AcademicCoverage_school")
+  academicLessonPlans AcademicLessonPlan[] @relation("AcademicLessonPlan_school")
+  academicLessonPlanTargets AcademicLessonPlanTarget[] @relation("AcademicLessonPlanTarget_school")
+  academicLessonPlanTopics AcademicLessonPlanTopic[] @relation("AcademicLessonPlanTopic_school")
+  academicLessonPlanFiles AcademicLessonPlanFile[] @relation("AcademicLessonPlanFile_school")
+  academicMaterials AcademicMaterial[] @relation("AcademicMaterial_school")
+  academicMaterialTargets AcademicMaterialTarget[] @relation("AcademicMaterialTarget_school")
+  academicMaterialFiles AcademicMaterialFile[] @relation("AcademicMaterialFile_school")
+  academicAssignments AcademicAssignment[] @relation("AcademicAssignment_school")
+  academicAssignmentTargets AcademicAssignmentTarget[] @relation("AcademicAssignmentTarget_school")
+  academicAssignmentFiles AcademicAssignmentFile[] @relation("AcademicAssignmentFile_school")
+  academicWorkGroups AcademicWorkGroup[] @relation("AcademicWorkGroup_school")
+  academicWorkGroupMembers AcademicWorkGroupMember[] @relation("AcademicWorkGroupMember_school")
+  academicStudentWorks AcademicStudentWork[] @relation("AcademicStudentWork_school")
+  academicFeedbackFiles AcademicFeedbackFile[] @relation("AcademicFeedbackFile_school")
+  academicHandIns AcademicHandIn[] @relation("AcademicHandIn_school")
+  academicHandInFiles AcademicHandInFile[] @relation("AcademicHandInFile_school")
+  academicMarkChanges AcademicMarkChange[] @relation("AcademicMarkChange_school")
+  academicComments AcademicComment[] @relation("AcademicComment_school")
+  academicCommentVersions AcademicCommentVersion[] @relation("AcademicCommentVersion_school")
+  activitySettings ActivitySettings? @relation("ActivitySettings_school")
+  housePointReasons HousePointReason[] @relation("HousePointReason_school")
+  activityPointsRows ActivityPointsRow[] @relation("ActivityPointsRow_school")
+  activityAwardTypes ActivityAwardType[] @relation("ActivityAwardType_school")
+  activityPositions ActivityPosition[] @relation("ActivityPosition_school")
+  activityCertificateTemplate ActivityCertificateTemplate? @relation("ActivityCertificateTemplate_school")
+  houses House[] @relation("House_school")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_school")
+  housePlacements HousePlacement[] @relation("HousePlacement_school")
+  housePointEntries HousePointEntry[] @relation("HousePointEntry_school")
+  clubs Club[] @relation("Club_school")
+  clubGrades ClubGrade[] @relation("ClubGrade_school")
+  clubRequests ClubRequest[] @relation("ClubRequest_school")
+  clubMemberships ClubMembership[] @relation("ClubMembership_school")
+  clubSessions ClubSession[] @relation("ClubSession_school")
+  clubSessionAttendances ClubSessionAttendance[] @relation("ClubSessionAttendance_school")
+  activityPositionHolders ActivityPositionHolder[] @relation("ActivityPositionHolder_school")
+  schoolEvents SchoolEvent[] @relation("SchoolEvent_school")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_school")
+  schoolEventEligibilities SchoolEventEligibility[] @relation("SchoolEventEligibility_school")
+  schoolEventRegistrations SchoolEventRegistration[] @relation("SchoolEventRegistration_school")
+  schoolEventConsents SchoolEventConsent[] @relation("SchoolEventConsent_school")
+  schoolEventItems SchoolEventItem[] @relation("SchoolEventItem_school")
+  schoolEventItemGrades SchoolEventItemGrade[] @relation("SchoolEventItemGrade_school")
+  schoolEventItemEntrants SchoolEventItemEntrant[] @relation("SchoolEventItemEntrant_school")
+  schoolEventItemResults SchoolEventItemResult[] @relation("SchoolEventItemResult_school")
+  schoolEventReports SchoolEventReport[] @relation("SchoolEventReport_school")
+  studentAchievements StudentAchievement[] @relation("StudentAchievement_school")
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_school")
+  librarySettings LibrarySettings? @relation("LibrarySettings_school")
+  libraryCategories LibraryCategory[] @relation("LibraryCategory_school")
+  libraryShelfs LibraryShelf[] @relation("LibraryShelf_school")
+  libraryTitles LibraryTitle[] @relation("LibraryTitle_school")
+  libraryBarcodeCounter LibraryBarcodeCounter? @relation("LibraryBarcodeCounter_school")
+  libraryBarcodes LibraryBarcode[] @relation("LibraryBarcode_school")
+  libraryCopies LibraryCopy[] @relation("LibraryCopy_school")
+  libraryImports LibraryImport[] @relation("LibraryImport_school")
+  libraryImportRows LibraryImportRow[] @relation("LibraryImportRow_school")
+  libraryLoans LibraryLoan[] @relation("LibraryLoan_school")
+  libraryRenewals LibraryRenewal[] @relation("LibraryRenewal_school")
+  libraryExtraLoans LibraryExtraLoan[] @relation("LibraryExtraLoan_school")
+  libraryTemporaryLimits LibraryTemporaryLimit[] @relation("LibraryTemporaryLimit_school")
+  libraryReservations LibraryReservation[] @relation("LibraryReservation_school")
+  libraryCopyEvents LibraryCopyEvent[] @relation("LibraryCopyEvent_school")
+  libraryBlocks LibraryBlock[] @relation("LibraryBlock_school")
+  libraryFines LibraryFine[] @relation("LibraryFine_school")
+  libraryFinePeriods LibraryFinePeriod[] @relation("LibraryFinePeriod_school")
+  libraryFinePayments LibraryFinePayment[] @relation("LibraryFinePayment_school")
+  libraryStocktakes LibraryStocktake[] @relation("LibraryStocktake_school")
+  libraryStocktakeShelfs LibraryStocktakeShelf[] @relation("LibraryStocktakeShelf_school")
+  libraryStocktakeScans LibraryStocktakeScan[] @relation("LibraryStocktakeScan_school")
+  departments Department[] @relation("Department_school")
+  departmentHeadAssignments DepartmentHeadAssignment[] @relation("DepartmentHeadAssignment_school")
+  notifications Notification[] @relation("Notification_school")
+  announcements Announcement[] @relation("Announcement_school")
+}
+
+// A platform record that outlives the school, so schoolId has no foreign key.
+model SchoolExport {
+  id String @id @default(uuid(7)) @db.Uuid
+  // nofk: the school may since have been deleted
+  schoolId String @db.Uuid
+  schoolCode String
+  status SchoolExportStatus @default(PREPARING)
+  storageKey String?
+  sizeBytes BigInt?
+  failureReason String?
+  readyAt DateTime? @db.Timestamptz(3)
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  schoolDeletions SchoolDeletion[] @relation("SchoolDeletion_export")
+
+  @@index([schoolId, createdAt])
+}
+
+model SchoolDeletion {
+  id String @id @default(uuid(7)) @db.Uuid
+  // nofk: the school is gone once status is DONE
+  schoolId String @db.Uuid
+  schoolCode String
+  schoolName String
+  requestDate DateTime @db.Date
+  exportId String @db.Uuid
+  export SchoolExport @relation("SchoolDeletion_export", fields: [exportId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  scheduledById String @db.Uuid
+  scheduledBy Account @relation("SchoolDeletion_scheduledBy", fields: [scheduledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  scheduledAt DateTime @default(now()) @db.Timestamptz(3)
+  status SchoolDeletionStatus @default(WAITING)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("SchoolDeletion_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  deletedById String? @db.Uuid
+  deletedBy Account? @relation("SchoolDeletion_deletedBy", fields: [deletedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deletedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@index([schoolId, status])
+  @@index([exportId])
+  @@index([scheduledById])
+  @@index([cancelledById])
+  @@index([deletedById])
+}
+
+// Cannot be changed. platformAdmin is empty for the server command.
+model PlatformActivityEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  time DateTime @default(now()) @db.Timestamptz(3)
+  platformAdminId String? @db.Uuid
+  platformAdmin Account? @relation("PlatformActivityEntry_platformAdmin", fields: [platformAdminId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  action String
+  // nofk: kept after the account goes with its school
+  subjectAccountId String? @db.Uuid
+  // nofk: kept after the school is deleted
+  schoolId String? @db.Uuid
+  details String?
+
+  @@index([time])
+  @@index([schoolId, time])
+  @@index([platformAdminId])
+}
+
+model NationalHoliday {
+  id String @id @default(uuid(7)) @db.Uuid
+  year Int
+  date DateTime @db.Date
+  name String
+  // The version schools see. Both empty until first published.
+  publishedDate DateTime? @db.Date
+  publishedName String?
+  publishedAt DateTime? @db.Timestamptz(3)
+  removed Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  calendarDates CalendarDate[] @relation("CalendarDate_nationalHoliday")
+  calendarNationalHolidayDecisions CalendarNationalHolidayDecision[] @relation("CalendarNationalHolidayDecision_nationalHoliday")
+
+  @@index([year, date])
+}
+
+model PlatformNotice {
+  id String @id @default(uuid(7)) @db.Uuid
+  title String
+  text String
+  // Kept apart from the school list, so that deleting a chosen school can never
+  // turn a notice into one for every school.
+  allSchools Boolean @default(false)
+  audience PlatformNoticeAudience
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  state PlatformNoticeState @default(POSTED)
+  postedById String @db.Uuid
+  postedBy Account @relation("PlatformNotice_postedBy", fields: [postedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  withdrawnById String? @db.Uuid
+  withdrawnBy Account? @relation("PlatformNotice_withdrawnBy", fields: [withdrawnById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  withdrawnAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  platformNoticeSchools PlatformNoticeSchool[] @relation("PlatformNoticeSchool_notice")
+
+  @@index([state, startsAt, endsAt])
+  @@index([postedById])
+  @@index([withdrawnById])
+}
+
+model PlatformNoticeSchool {
+  noticeId String @db.Uuid
+  notice PlatformNotice @relation("PlatformNoticeSchool_notice", fields: [noticeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schoolId String @db.Uuid
+  school School @relation("PlatformNoticeSchool_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([noticeId, schoolId])
+  @@index([schoolId])
+}
+
+// For the platform dashboard (ADM-36). Holds no person's name.
+model PlatformErrorEvent {
+  id String @id @default(uuid(7)) @db.Uuid
+  occurredAt DateTime @default(now()) @db.Timestamptz(3)
+  kind PlatformErrorKind
+  source String
+  errorCode String?
+
+  @@index([occurredAt, kind])
+}
+
+// A school account belongs to one person of one school. A platform admin account
+// belongs to no school. Accounts are never deleted (except with their school).
+model Account {
+  id String @id @default(uuid(7)) @db.Uuid
+  kind AccountKind
+  schoolId String? @db.Uuid
+  school School? @relation("Account_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personId String? @db.Uuid
+  person Person? @relation("Account_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // platform admins only
+  name String?
+  // empty only after the school email is removed (ADM-17)
+  signInEmail String?
+  // empty until activated
+  passwordHash String?
+  activatedAt DateTime? @db.Timestamptz(3)
+  adminSuspendedAt DateTime? @db.Timestamptz(3)
+  adminSuspensionReason String?
+  leavingSuspended Boolean @default(false)
+  // platform admins only
+  deactivatedAt DateTime? @db.Timestamptz(3)
+  // encrypted by the application
+  twoFactorSecret String?
+  // encrypted; set up but not yet confirmed
+  pendingTwoFactorSecret String?
+  twoFactorEnabledAt DateTime? @db.Timestamptz(3)
+  recoveryCodeHashes String[] @default([])
+  failedAttempts Int @default(0)
+  lockedUntil DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  schoolDeletionsAsScheduledBy SchoolDeletion[] @relation("SchoolDeletion_scheduledBy")
+  schoolDeletionsAsCancelledBy SchoolDeletion[] @relation("SchoolDeletion_cancelledBy")
+  schoolDeletionsAsDeletedBy SchoolDeletion[] @relation("SchoolDeletion_deletedBy")
+  platformActivityEntries PlatformActivityEntry[] @relation("PlatformActivityEntry_platformAdmin")
+  platformNoticesAsPostedBy PlatformNotice[] @relation("PlatformNotice_postedBy")
+  platformNoticesAsWithdrawnBy PlatformNotice[] @relation("PlatformNotice_withdrawnBy")
+  emailLinks EmailLink[] @relation("EmailLink_account")
+  sessions Session[] @relation("Session_account")
+  signInChallenges SignInChallenge[] @relation("SignInChallenge_account")
+  knownDevices KnownDevice[] @relation("KnownDevice_account")
+  idempotencyKeys IdempotencyKey[] @relation("IdempotencyKey_account")
+  grants Grant[] @relation("Grant_removedBy")
+  activityEntries ActivityEntry[] @relation("ActivityEntry_actor")
+  studentDocuments StudentDocument[] @relation("StudentDocument_removedBy")
+  studentDocumentDeletions StudentDocumentDeletion[] @relation("StudentDocumentDeletion_deletedBy")
+  studentSubmissionsAsSubmittedBy StudentSubmission[] @relation("StudentSubmission_submittedBy")
+  studentSubmissionsAsDecidedBy StudentSubmission[] @relation("StudentSubmission_decidedBy")
+  studentEditors StudentEditor[] @relation("StudentEditor_account")
+  studentChangeRequestsAsRequestedBy StudentChangeRequest[] @relation("StudentChangeRequest_requestedBy")
+  studentChangeRequestsAsDecidedBy StudentChangeRequest[] @relation("StudentChangeRequest_decidedBy")
+  studentImports StudentImport[] @relation("StudentImport_confirmedBy")
+  studentPromotionsAsApprovedBy StudentPromotion[] @relation("StudentPromotion_approvedBy")
+  studentPromotionsAsUndoneBy StudentPromotion[] @relation("StudentPromotion_undoneBy")
+  studentLeavings StudentLeaving[] @relation("StudentLeaving_undoneBy")
+  studentReturns StudentReturn[] @relation("StudentReturn_endedBy")
+  staffQualifications StaffQualification[] @relation("StaffQualification_removedBy")
+  staffDocuments StaffDocument[] @relation("StaffDocument_removedBy")
+  staffDocumentDeletions StaffDocumentDeletion[] @relation("StaffDocumentDeletion_deletedBy")
+  staffSubmissionsAsSubmittedBy StaffSubmission[] @relation("StaffSubmission_submittedBy")
+  staffSubmissionsAsDecidedBy StaffSubmission[] @relation("StaffSubmission_decidedBy")
+  staffEditors StaffEditor[] @relation("StaffEditor_account")
+  staffChangeRequestsAsRequestedBy StaffChangeRequest[] @relation("StaffChangeRequest_requestedBy")
+  staffChangeRequestsAsDecidedBy StaffChangeRequest[] @relation("StaffChangeRequest_decidedBy")
+  staffImports StaffImport[] @relation("StaffImport_confirmedBy")
+  staffLeaveRequests StaffLeaveRequest[] @relation("StaffLeaveRequest_decidedBy")
+  staffLeaveChanges StaffLeaveChange[] @relation("StaffLeaveChange_changedBy")
+  staffLeavings StaffLeaving[] @relation("StaffLeaving_undoneBy")
+  staffReturns StaffReturn[] @relation("StaffReturn_endedBy")
+  staffPerformanceNoteVersions StaffPerformanceNoteVersion[] @relation("StaffPerformanceNoteVersion_writtenBy")
+  calendarDates CalendarDate[] @relation("CalendarDate_removedBy")
+  calendarNationalHolidayDecisions CalendarNationalHolidayDecision[] @relation("CalendarNationalHolidayDecision_decidedBy")
+  calendarEntriesAsSubmittedBy CalendarEntry[] @relation("CalendarEntry_submittedBy")
+  calendarEntriesAsPublishedBy CalendarEntry[] @relation("CalendarEntry_publishedBy")
+  calendarEntriesAsCancelledBy CalendarEntry[] @relation("CalendarEntry_cancelledBy")
+  calendarEntryFiles CalendarEntryFile[] @relation("CalendarEntryFile_removedBy")
+  timetableVersionsAsReviewedBy TimetableVersion[] @relation("TimetableVersion_reviewedBy")
+  timetableVersionsAsPublishedBy TimetableVersion[] @relation("TimetableVersion_publishedBy")
+  timetableSpecialDaysAsPublishedBy TimetableSpecialDay[] @relation("TimetableSpecialDay_publishedBy")
+  timetableSpecialDaysAsRemovedBy TimetableSpecialDay[] @relation("TimetableSpecialDay_removedBy")
+  timetableChanges TimetableChange[] @relation("TimetableChange_removedBy")
+  timetableCoverNeeds TimetableCoverNeed[] @relation("TimetableCoverNeed_removedBy")
+  timetableCoverArrangements TimetableCoverArrangement[] @relation("TimetableCoverArrangement_cancelledBy")
+  attendanceMarkChanges AttendanceMarkChange[] @relation("AttendanceMarkChange_changedBy")
+  attendanceCorrectionRequestsAsRequestedBy AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequest_requestedBy")
+  attendanceCorrectionRequestsAsDecidedBy AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequest_decidedBy")
+  attendancePlannedExcuses AttendancePlannedExcuse[] @relation("AttendancePlannedExcuse_cancelledBy")
+  academicSubjectChoicesAsRecordedBy AcademicSubjectChoice[] @relation("AcademicSubjectChoice_recordedBy")
+  academicSubjectChoicesAsRemovedBy AcademicSubjectChoice[] @relation("AcademicSubjectChoice_removedBy")
+  academicChoicePeriods AcademicChoicePeriod[] @relation("AcademicChoicePeriod_closedBy")
+  academicChoiceSubmissions AcademicChoiceSubmission[] @relation("AcademicChoiceSubmission_decidedBy")
+  academicGroupPlacements AcademicGroupPlacement[] @relation("AcademicGroupPlacement_placedBy")
+  academicLessonPlansAsReviewedBy AcademicLessonPlan[] @relation("AcademicLessonPlan_reviewedBy")
+  academicLessonPlansAsRemovedBy AcademicLessonPlan[] @relation("AcademicLessonPlan_removedBy")
+  academicLessonPlanFiles AcademicLessonPlanFile[] @relation("AcademicLessonPlanFile_removedBy")
+  academicMaterials AcademicMaterial[] @relation("AcademicMaterial_removedBy")
+  academicMaterialFiles AcademicMaterialFile[] @relation("AcademicMaterialFile_removedBy")
+  academicAssignments AcademicAssignment[] @relation("AcademicAssignment_withdrawnBy")
+  academicAssignmentFiles AcademicAssignmentFile[] @relation("AcademicAssignmentFile_removedBy")
+  academicHandIns AcademicHandIn[] @relation("AcademicHandIn_handedInBy")
+  academicMarkChanges AcademicMarkChange[] @relation("AcademicMarkChange_changedBy")
+  academicComments AcademicComment[] @relation("AcademicComment_withdrawnBy")
+  academicCommentVersions AcademicCommentVersion[] @relation("AcademicCommentVersion_changedBy")
+  housePointReasons HousePointReason[] @relation("HousePointReason_removedBy")
+  activityPointsRows ActivityPointsRow[] @relation("ActivityPointsRow_removedBy")
+  activityAwardTypes ActivityAwardType[] @relation("ActivityAwardType_removedBy")
+  activityPositions ActivityPosition[] @relation("ActivityPosition_removedBy")
+  houses House[] @relation("House_retiredBy")
+  clubs Club[] @relation("Club_closedBy")
+  clubRequests ClubRequest[] @relation("ClubRequest_decidedBy")
+  schoolEventsAsSubmittedBy SchoolEvent[] @relation("SchoolEvent_submittedBy")
+  schoolEventsAsApprovedBy SchoolEvent[] @relation("SchoolEvent_approvedBy")
+  schoolEventsAsCancelledBy SchoolEvent[] @relation("SchoolEvent_cancelledBy")
+  schoolEventRegistrationsAsRegisteredBy SchoolEventRegistration[] @relation("SchoolEventRegistration_registeredBy")
+  schoolEventRegistrationsAsCancelledBy SchoolEventRegistration[] @relation("SchoolEventRegistration_cancelledBy")
+  schoolEventItemEntrants SchoolEventItemEntrant[] @relation("SchoolEventItemEntrant_removedBy")
+  schoolEventItemResults SchoolEventItemResult[] @relation("SchoolEventItemResult_removedBy")
+  schoolEventReports SchoolEventReport[] @relation("SchoolEventReport_writtenBy")
+  studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_changedBy")
+  libraryTitles LibraryTitle[] @relation("LibraryTitle_reviewedBy")
+  libraryBarcodes LibraryBarcode[] @relation("LibraryBarcode_issuedBy")
+  libraryImports LibraryImport[] @relation("LibraryImport_confirmedBy")
+  libraryLoansAsIssuedBy LibraryLoan[] @relation("LibraryLoan_issuedBy")
+  libraryLoansAsReturnedBy LibraryLoan[] @relation("LibraryLoan_returnedBy")
+  libraryLoansAsUndoneBy LibraryLoan[] @relation("LibraryLoan_undoneBy")
+  libraryRenewals LibraryRenewal[] @relation("LibraryRenewal_renewedBy")
+  libraryExtraLoans LibraryExtraLoan[] @relation("LibraryExtraLoan_approvedBy")
+  libraryTemporaryLimitsAsApprovedBy LibraryTemporaryLimit[] @relation("LibraryTemporaryLimit_approvedBy")
+  libraryTemporaryLimitsAsEndedEarlyBy LibraryTemporaryLimit[] @relation("LibraryTemporaryLimit_endedEarlyBy")
+  libraryReservations LibraryReservation[] @relation("LibraryReservation_placedBy")
+  libraryCopyEvents LibraryCopyEvent[] @relation("LibraryCopyEvent_replacementRecordedBy")
+  libraryBlocks LibraryBlock[] @relation("LibraryBlock_removedBy")
+  libraryFines LibraryFine[] @relation("LibraryFine_cancelledBy")
+  libraryFinePayments LibraryFinePayment[] @relation("LibraryFinePayment_recordedBy")
+  libraryStocktakes LibraryStocktake[] @relation("LibraryStocktake_finishedBy")
+
+  @@unique([schoolId, personId])
+  @@index([schoolId, signInEmail])
+}
+
+model EmailLink {
+  id String @id @default(uuid(7)) @db.Uuid
+  accountId String @db.Uuid
+  account Account @relation("EmailLink_account", fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  purpose EmailLinkPurpose
+  tokenHash String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt DateTime? @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([accountId])
+}
+
+model Session {
+  id String @id @default(uuid(7)) @db.Uuid
+  accountId String @db.Uuid
+  account Account @relation("Session_account", fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tokenHash String @unique
+  device String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lastActiveAt DateTime @default(now()) @db.Timestamptz(3)
+  // 30 days after it began (ADM-38)
+  expiresAt DateTime @db.Timestamptz(3)
+  endedAt DateTime? @db.Timestamptz(3)
+
+  @@index([accountId, endedAt])
+}
+
+// The short-lived step between a correct password and the second factor.
+model SignInChallenge {
+  id String @id @default(uuid(7)) @db.Uuid
+  accountId String @db.Uuid
+  account Account @relation("SignInChallenge_account", fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tokenHash String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([accountId])
+}
+
+// Devices an account has signed in from, for the new-device email (ADM-38).
+model KnownDevice {
+  id String @id @default(uuid(7)) @db.Uuid
+  accountId String @db.Uuid
+  account Account @relation("KnownDevice_account", fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deviceHash String
+  description String?
+  firstSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([accountId, deviceHash])
+}
+
+// Repeated requests (API conventions): the first result is returned again.
+model IdempotencyKey {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("IdempotencyKey_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  accountId String @db.Uuid
+  account Account @relation("IdempotencyKey_account", fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  key String
+  method String
+  path String
+  requestHash String
+  responseStatus Int?
+  responseBody Json?
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, accountId, key])
+  @@index([accountId])
+}
+
+model AcademicYear {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AcademicYear_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  terms Term[] @relation("Term_academicYear")
+  schoolClasses SchoolClass[] @relation("SchoolClass_academicYear")
+  studentPromotionsAsFromYear StudentPromotion[] @relation("StudentPromotion_fromYear")
+  studentPromotionsAsToYear StudentPromotion[] @relation("StudentPromotion_toYear")
+  timetableVersions TimetableVersion[] @relation("TimetableVersion_academicYear")
+  academicSubjectLists AcademicSubjectList[] @relation("AcademicSubjectList_academicYear")
+  academicSubjectChoices AcademicSubjectChoice[] @relation("AcademicSubjectChoice_academicYear")
+  academicChoicePeriods AcademicChoicePeriod[] @relation("AcademicChoicePeriod_academicYear")
+  academicSyllabuses AcademicSyllabus[] @relation("AcademicSyllabus_academicYear")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_academicYear")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, startDate])
+}
+
+model Term {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Term_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("Term_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  name String
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  academicSyllabusTopics AcademicSyllabusTopic[] @relation("AcademicSyllabusTopic_targetTerm")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, academicYearId, name])
+}
+
+model Grade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Grade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  order Int
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  sectionGrades SectionGrade[] @relation("SectionGrade_grade")
+  schoolClasses SchoolClass[] @relation("SchoolClass_grade")
+  subjectGrades SubjectGrade[] @relation("SubjectGrade_grade")
+  grants Grant[] @relation("Grant_grade")
+  grantScopeGrades GrantScopeGrade[] @relation("GrantScopeGrade_grade")
+  students Student[] @relation("Student_gradeAtAdmission")
+  studentSettingses StudentSettings[] @relation("StudentSettings_firstEmailGrade")
+  coordinatorAssignmentGrades CoordinatorAssignmentGrade[] @relation("CoordinatorAssignmentGrade_grade")
+  calendarDateGrades CalendarDateGrade[] @relation("CalendarDateGrade_grade")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_grade")
+  timetableSubjectPeriodses TimetableSubjectPeriods[] @relation("TimetableSubjectPeriods_grade")
+  academicSubjectLists AcademicSubjectList[] @relation("AcademicSubjectList_grade")
+  academicChoicePeriods AcademicChoicePeriod[] @relation("AcademicChoicePeriod_grade")
+  academicSyllabuses AcademicSyllabus[] @relation("AcademicSyllabus_grade")
+  clubGrades ClubGrade[] @relation("ClubGrade_grade")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_grade")
+  schoolEventEligibilities SchoolEventEligibility[] @relation("SchoolEventEligibility_grade")
+  schoolEventItemGrades SchoolEventItemGrade[] @relation("SchoolEventItemGrade_grade")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+}
+
+model Stream {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Stream_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  sectionStreams SectionStream[] @relation("SectionStream_stream")
+  schoolClasses SchoolClass[] @relation("SchoolClass_stream")
+  grants Grant[] @relation("Grant_stream")
+  academicSubjectLists AcademicSubjectList[] @relation("AcademicSubjectList_stream")
+  academicChoicePeriods AcademicChoicePeriod[] @relation("AcademicChoicePeriod_stream")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+}
+
+model Section {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Section_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  sectionGrades SectionGrade[] @relation("SectionGrade_section")
+  sectionStreams SectionStream[] @relation("SectionStream_section")
+  grants Grant[] @relation("Grant_section")
+  sectionHeadAssignments SectionHeadAssignment[] @relation("SectionHeadAssignment_section")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_section")
+  timetableVersions TimetableVersion[] @relation("TimetableVersion_section")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_section")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+}
+
+model SectionGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SectionGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sectionId String @db.Uuid
+  section Section @relation("SectionGrade_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("SectionGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+model SectionStream {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SectionStream_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sectionId String @db.Uuid
+  section Section @relation("SectionStream_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  streamId String @db.Uuid
+  stream Stream @relation("SectionStream_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, streamId])
+  @@index([schoolId, streamId])
+}
+
+// "Class" in the documents.
+model SchoolClass {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SchoolClass_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYearId String @db.Uuid
+  academicYear AcademicYear @relation("SchoolClass_academicYear", fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("SchoolClass_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  streamId String? @db.Uuid
+  stream Stream? @relation("SchoolClass_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_schoolClass")
+  classMemberships ClassMembership[] @relation("ClassMembership_schoolClass")
+  studentPromotionItemsAsFromClass StudentPromotionItem[] @relation("StudentPromotionItem_fromClass")
+  studentPromotionItemsAsToClass StudentPromotionItem[] @relation("StudentPromotionItem_toClass")
+  classTeacherAssignments ClassTeacherAssignment[] @relation("ClassTeacherAssignment_schoolClass")
+  subjectAssignments SubjectAssignment[] @relation("SubjectAssignment_schoolClass")
+  calendarDateClasses CalendarDateClass[] @relation("CalendarDateClass_schoolClass")
+  calendarEntryAudiences CalendarEntryAudience[] @relation("CalendarEntryAudience_schoolClass")
+  timetableClassSetups TimetableClassSetup[] @relation("TimetableClassSetup_schoolClass")
+  timetableSubjectPeriodses TimetableSubjectPeriods[] @relation("TimetableSubjectPeriods_schoolClass")
+  timetableVersionClasses TimetableVersionClass[] @relation("TimetableVersionClass_schoolClass")
+  timetablePartClasses TimetablePartClass[] @relation("TimetablePartClass_schoolClass")
+  timetableSpecialDayClasses TimetableSpecialDayClass[] @relation("TimetableSpecialDayClass_schoolClass")
+  timetableExtraDayChoices TimetableExtraDayChoice[] @relation("TimetableExtraDayChoice_schoolClass")
+  attendanceRegisters AttendanceRegister[] @relation("AttendanceRegister_schoolClass")
+  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequest_schoolClass")
+  registerReliefAssignments RegisterReliefAssignment[] @relation("RegisterReliefAssignment_schoolClass")
+  academicCoverages AcademicCoverage[] @relation("AcademicCoverage_schoolClass")
+  academicLessonPlanTargets AcademicLessonPlanTarget[] @relation("AcademicLessonPlanTarget_schoolClass")
+  academicMaterialTargets AcademicMaterialTarget[] @relation("AcademicMaterialTarget_schoolClass")
+  academicAssignmentTargets AcademicAssignmentTarget[] @relation("AcademicAssignmentTarget_schoolClass")
+  schoolEventAudiences SchoolEventAudience[] @relation("SchoolEventAudience_schoolClass")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, academicYearId, gradeId, name])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, streamId])
+}
+
+model Subject {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Subject_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  shortCode String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  subjectGrades SubjectGrade[] @relation("SubjectGrade_subject")
+  grantsAsSubject Grant[] @relation("Grant_subject")
+  grantsAsScopeSubject Grant[] @relation("Grant_scopeSubject")
+  subjectAssignments SubjectAssignment[] @relation("SubjectAssignment_subject")
+  coordinatorAssignments CoordinatorAssignment[] @relation("CoordinatorAssignment_subject")
+  timetableSubjectPeriodses TimetableSubjectPeriods[] @relation("TimetableSubjectPeriods_subject")
+  timetableParts TimetablePart[] @relation("TimetablePart_subject")
+  academicSubjectListEntries AcademicSubjectListEntry[] @relation("AcademicSubjectListEntry_subject")
+  academicBlockedPairsAsSubjectA AcademicBlockedPair[] @relation("AcademicBlockedPair_subjectA")
+  academicBlockedPairsAsSubjectB AcademicBlockedPair[] @relation("AcademicBlockedPair_subjectB")
+  academicSubjectChoices AcademicSubjectChoice[] @relation("AcademicSubjectChoice_subject")
+  academicChoiceSubmissionSubjects AcademicChoiceSubmissionSubject[] @relation("AcademicChoiceSubmissionSubject_subject")
+  academicSyllabuses AcademicSyllabus[] @relation("AcademicSyllabus_subject")
+  academicLessonPlans AcademicLessonPlan[] @relation("AcademicLessonPlan_subject")
+  academicMaterials AcademicMaterial[] @relation("AcademicMaterial_subject")
+  academicAssignments AcademicAssignment[] @relation("AcademicAssignment_subject")
+  academicComments AcademicComment[] @relation("AcademicComment_subject")
+  academicCommentVersions AcademicCommentVersion[] @relation("AcademicCommentVersion_subject")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@unique([schoolId, shortCode])
+}
+
+model SubjectGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SubjectGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("SubjectGrade_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("SubjectGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, subjectId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+model Room {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Room_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  type String
+  capacity Int?
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  calendarEntries CalendarEntry[] @relation("CalendarEntry_room")
+  calendarOccurrenceChanges CalendarOccurrenceChange[] @relation("CalendarOccurrenceChange_room")
+  timetableClassSetups TimetableClassSetup[] @relation("TimetableClassSetup_homeRoom")
+  timetableParts TimetablePart[] @relation("TimetablePart_room")
+  timetableChanges TimetableChange[] @relation("TimetableChange_newRoom")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+}
+
+// Every school holds its own rows for the presets Paideon provides
+// (providedByPaideon, with a key), and its own copies of them.
+model Preset {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Preset_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // set only on provided presets
+  key String?
+  name String
+  providedByPaideon Boolean @default(false)
+  requiresTwoFactor Boolean @default(false)
+  archived Boolean @default(false)
+  copiedFromId String? @db.Uuid
+  copiedFrom Preset? @relation("Preset_copiedFrom", fields: [schoolId, copiedFromId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  presets Preset[] @relation("Preset_copiedFrom")
+  presetItems PresetItem[] @relation("PresetItem_preset")
+  assignmentPresets AssignmentPreset[] @relation("AssignmentPreset_preset")
+  grants Grant[] @relation("Grant_preset")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@unique([schoolId, key])
+  @@index([schoolId, copiedFromId])
+}
+
+model PresetItem {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("PresetItem_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  presetId String @db.Uuid
+  preset Preset @relation("PresetItem_preset", fields: [schoolId, presetId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  capability String
+  scopeKind ScopeKind
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, presetId, capability, scopeKind])
+}
+
+// Which preset each kind of assignment uses (ADM-26).
+model AssignmentPreset {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AssignmentPreset_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentKind AssignmentKind
+  presetId String @db.Uuid
+  preset Preset @relation("AssignmentPreset_preset", fields: [schoolId, presetId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, assignmentKind])
+  @@index([schoolId, presetId])
+}
+
+// One capability, for one person, in one scope. The scope target is a typed
+// column per scope kind, so it is always a real record of the same school.
+// Automatic presets (every account, every Active staff member and student) are
+// not stored here.
+model Grant {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("Grant_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personId String @db.Uuid
+  person Person @relation("Grant_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  capability String
+  scopeKind ScopeKind
+  classId String? @db.Uuid
+  schoolClass SchoolClass? @relation("Grant_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("Grant_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  streamId String? @db.Uuid
+  stream Stream? @relation("Grant_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  sectionId String? @db.Uuid
+  section Section? @relation("Grant_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String? @db.Uuid
+  subject Subject? @relation("Grant_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  houseId String? @db.Uuid
+  house House? @relation("Grant_house", fields: [schoolId, houseId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubId String? @db.Uuid
+  club Club? @relation("Grant_club", fields: [schoolId, clubId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  eventId String? @db.Uuid
+  event SchoolEvent? @relation("Grant_event", fields: [schoolId, eventId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  departmentId String? @db.Uuid
+  department Department? @relation("Grant_department", fields: [schoolId, departmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Limits a CLASS scope to one subject (subject teachers).
+  scopeSubjectId String? @db.Uuid
+  scopeSubject Subject? @relation("Grant_scopeSubject", fields: [schoolId, scopeSubjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // the last day it applies
+  endDate DateTime? @db.Date
+  source GrantSource
+  presetId String? @db.Uuid
+  preset Preset? @relation("Grant_preset", fields: [schoolId, presetId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classTeacherAssignmentId String? @db.Uuid
+  classTeacherAssignment ClassTeacherAssignment? @relation("Grant_classTeacherAssignment", fields: [schoolId, classTeacherAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectAssignmentId String? @db.Uuid
+  subjectAssignment SubjectAssignment? @relation("Grant_subjectAssignment", fields: [schoolId, subjectAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  sectionHeadAssignmentId String? @db.Uuid
+  sectionHeadAssignment SectionHeadAssignment? @relation("Grant_sectionHeadAssignment", fields: [schoolId, sectionHeadAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  coordinatorAssignmentId String? @db.Uuid
+  coordinatorAssignment CoordinatorAssignment? @relation("Grant_coordinatorAssignment", fields: [schoolId, coordinatorAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  departmentHeadAssignmentId String? @db.Uuid
+  departmentHeadAssignment DepartmentHeadAssignment? @relation("Grant_departmentHeadAssignment", fields: [schoolId, departmentHeadAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  inChargeAssignmentId String? @db.Uuid
+  inChargeAssignment InChargeAssignment? @relation("Grant_inChargeAssignment", fields: [schoolId, inChargeAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  registerReliefAssignmentId String? @db.Uuid
+  registerReliefAssignment RegisterReliefAssignment? @relation("Grant_registerReliefAssignment", fields: [schoolId, registerReliefAssignmentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("Grant_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grantScopeGrades GrantScopeGrade[] @relation("GrantScopeGrade_grant")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, personId, removedAt])
+  @@index([schoolId, capability, removedAt])
+  @@index([schoolId, classId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, streamId])
+  @@index([schoolId, sectionId])
+  @@index([schoolId, subjectId])
+  @@index([schoolId, houseId])
+  @@index([schoolId, clubId])
+  @@index([schoolId, eventId])
+  @@index([schoolId, departmentId])
+  @@index([schoolId, scopeSubjectId])
+  @@index([schoolId, presetId])
+  @@index([schoolId, classTeacherAssignmentId])
+  @@index([schoolId, subjectAssignmentId])
+  @@index([schoolId, sectionHeadAssignmentId])
+  @@index([schoolId, coordinatorAssignmentId])
+  @@index([schoolId, departmentHeadAssignmentId])
+  @@index([schoolId, inChargeAssignmentId])
+  @@index([schoolId, registerReliefAssignmentId])
+  @@index([removedById])
+}
+
+// Limits a SUBJECT scope to some grades. No rows means all grades.
+model GrantScopeGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("GrantScopeGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  grantId String @db.Uuid
+  grant Grant @relation("GrantScopeGrade_grant", fields: [schoolId, grantId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("GrantScopeGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, grantId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+// Every file a school uploads, including earlier versions, counts towards its
+// storage limit (ADM-37). The bytes live in protected storage (Security).
+model StoredFile {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StoredFile_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  storageKey String @unique
+  originalName String
+  contentType String
+  sizeBytes BigInt
+  sha256 String
+  // bytes deleted, when a rule allows it
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  persons Person[] @relation("Person_photo")
+  studentDocuments StudentDocument[] @relation("StudentDocument_file")
+  studentImports StudentImport[] @relation("StudentImport_file")
+  studentImportItems StudentImportItem[] @relation("StudentImportItem_file")
+  staffQualifications StaffQualification[] @relation("StaffQualification_file")
+  staffDocuments StaffDocument[] @relation("StaffDocument_file")
+  staffImports StaffImport[] @relation("StaffImport_file")
+  staffImportItems StaffImportItem[] @relation("StaffImportItem_file")
+  staffPerformanceNotes StaffPerformanceNote[] @relation("StaffPerformanceNote_file")
+  staffPerformanceNoteVersions StaffPerformanceNoteVersion[] @relation("StaffPerformanceNoteVersion_file")
+  calendarEntryFiles CalendarEntryFile[] @relation("CalendarEntryFile_file")
+  academicLessonPlanFiles AcademicLessonPlanFile[] @relation("AcademicLessonPlanFile_file")
+  academicMaterialFiles AcademicMaterialFile[] @relation("AcademicMaterialFile_file")
+  academicAssignmentFiles AcademicAssignmentFile[] @relation("AcademicAssignmentFile_file")
+  academicFeedbackFiles AcademicFeedbackFile[] @relation("AcademicFeedbackFile_file")
+  academicHandInFiles AcademicHandInFile[] @relation("AcademicHandInFile_file")
+  activityCertificateTemplates ActivityCertificateTemplate[] @relation("ActivityCertificateTemplate_logo")
+  houses House[] @relation("House_logo")
+  libraryTitles LibraryTitle[] @relation("LibraryTitle_cover")
+  libraryImports LibraryImport[] @relation("LibraryImport_file")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, removedAt])
+}
+
+// Written in the same transaction as the change. Cannot be edited; only sign-in
+// entries older than a year are removed (ADM-31).
+model ActivityEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ActivityEntry_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  time DateTime @default(now()) @db.Timestamptz(3)
+  actorId String? @db.Uuid
+  actor Account? @relation("ActivityEntry_actor", fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actorKind ActorKind
+  action String
+  recordKind String?
+  // nofk: points at any kind of record
+  recordId String? @db.Uuid
+  details String?
+  // earlier and new values, where a rule asks for history
+  changes Json?
+  reason String?
+  restricted Boolean @default(false)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, time])
+  @@index([schoolId, actorId, time])
+  @@index([schoolId, recordKind, recordId, time])
+  @@index([schoolId, action, time])
+  @@index([actorId])
+}

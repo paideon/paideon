@@ -1,0 +1,216 @@
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+  OFFICIAL_DUTY
+}
+
+enum AttendanceExcuseReason {
+  MEDICAL
+  SCHOOL_ACTIVITY
+  BEREAVEMENT_OR_EMERGENCY
+  OTHER
+}
+
+enum AttendanceRequestState {
+  WAITING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  CLOSED
+}
+
+// A class's attendance for one day (ATT-01).
+model AttendanceRegister {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendanceRegister_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("AttendanceRegister_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  // written by the database (ATT-06)
+  completedAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  attendanceMarks AttendanceMark[] @relation("AttendanceMark_register")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId, date])
+  @@index([schoolId, date])
+}
+
+model AttendanceMark {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendanceMark_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  registerId String @db.Uuid
+  register AttendanceRegister @relation("AttendanceMark_register", fields: [schoolId, registerId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AttendanceMark_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  status AttendanceStatus
+  excuseReason AttendanceExcuseReason?
+  note String?
+  arrivalTime DateTime? @db.Time(0)
+  leftEarlyTime DateTime? @db.Time(0)
+  leftEarlyReason String?
+  // Sent with a write and copied into the history by the database, which then
+  // empties them (ATT-24). A mark at rest has neither.
+  changeReason String?
+  // nofk: the correction request being applied
+  changeRequestId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  attendanceMarkChanges AttendanceMarkChange[] @relation("AttendanceMarkChange_mark")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, registerId, studentId])
+  @@index([schoolId, studentId])
+}
+
+// Written by the database. Never changed or removed.
+model AttendanceMarkChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendanceMarkChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  markId String @db.Uuid
+  mark AttendanceMark @relation("AttendanceMarkChange_mark", fields: [schoolId, markId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // empty when first entered after closing
+  oldValues Json?
+  newValues Json
+  changedById String @db.Uuid
+  changedBy Account @relation("AttendanceMarkChange_changedBy", fields: [changedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedAt DateTime @default(now()) @db.Timestamptz(3)
+  reason String?
+  requestId String? @db.Uuid
+  request AttendanceCorrectionRequest? @relation("AttendanceMarkChange_request", fields: [schoolId, requestId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, markId, changedAt])
+  @@index([changedById])
+  @@index([schoolId, requestId])
+}
+
+// The mark fields hold the proposed mark (ATT-23).
+model AttendanceCorrectionRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendanceCorrectionRequest_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("AttendanceCorrectionRequest_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  studentId String @db.Uuid
+  student Student @relation("AttendanceCorrectionRequest_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  status AttendanceStatus
+  excuseReason AttendanceExcuseReason?
+  note String?
+  arrivalTime DateTime? @db.Time(0)
+  leftEarlyTime DateTime? @db.Time(0)
+  leftEarlyReason String?
+  reason String
+  requestedById String @db.Uuid
+  requestedBy Account @relation("AttendanceCorrectionRequest_requestedBy", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  state AttendanceRequestState @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("AttendanceCorrectionRequest_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  rejectionReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  attendanceMarkChanges AttendanceMarkChange[] @relation("AttendanceMarkChange_request")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, state, date])
+  @@index([schoolId, classId])
+  @@index([schoolId, studentId])
+  @@index([requestedById])
+  @@index([decidedById])
+}
+
+model AttendancePlannedExcuse {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendancePlannedExcuse_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("AttendancePlannedExcuse_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // EXCUSED or OFFICIAL_DUTY
+  status AttendanceStatus
+  excuseReason AttendanceExcuseReason?
+  note String?
+  firstDate DateTime @db.Date
+  lastDate DateTime @db.Date
+  cancelledAt DateTime? @db.Timestamptz(3)
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("AttendancePlannedExcuse_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, firstDate])
+  @@index([cancelledById])
+}
+
+// The relief class teacher of one class for a range of dates (ATT-18).
+model RegisterReliefAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("RegisterReliefAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("RegisterReliefAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("RegisterReliefAssignment_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_registerReliefAssignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, classId, startDate])
+  @@index([schoolId, staffMemberId, startDate])
+}
+
+// One row for each date from which values apply (ATT-20, ATT-31).
+model AttendanceSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("AttendanceSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  effectiveFrom DateTime @db.Date
+  lateTime DateTime? @db.Time(0)
+  reminderTime DateTime? @db.Time(0)
+  closingTime DateTime? @db.Time(0)
+  // empty means off
+  lowestPercentage Int?
+  // empty means off
+  absencesInARow Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, effectiveFrom])
+}

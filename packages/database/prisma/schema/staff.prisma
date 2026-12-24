@@ -1,0 +1,748 @@
+enum StaffState {
+  DRAFT
+  WAITING_FOR_APPROVAL
+  ACTIVE
+  LEFT
+}
+
+enum StaffSubmissionDecision {
+  WAITING
+  APPROVED
+  REJECTED
+}
+
+enum StaffChangeStatus {
+  WAITING
+  APPROVED
+  REJECTED
+  OUT_OF_DATE
+}
+
+enum StaffImportKind {
+  STAFF
+  PHOTOS
+}
+
+enum StaffImportStatus {
+  CHECKED
+  CONFIRMED
+}
+
+enum StaffAttendanceStatus {
+  PRESENT
+  ABSENT
+  ON_LEAVE
+  OFFICIAL_DUTY
+}
+
+enum StaffLeavePortion {
+  FULL_DAYS
+  MORNING
+  AFTERNOON
+}
+
+enum StaffLeaveStatus {
+  WAITING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum StaffLeaveChangeKind {
+  DATES_CHANGED
+  CANCELLED
+}
+
+enum StaffLeavingKind {
+  RESIGNED
+  RETIRED
+  TRANSFERRED
+  CONTRACT_ENDED
+}
+
+enum StaffPriorState {
+  ACTIVE
+  DRAFT
+  SHORT_BORROWER_RECORD
+}
+
+enum StaffReturnOutcome {
+  OPEN
+  APPROVED
+  CANCELLED
+  ENDED_BY_LEAVING
+}
+
+// Each school's own list; starts with Permanent, Temporary, Trainee, Visiting (STA-10).
+model StaffEmploymentType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffEmploymentType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffMembers StaffMember[] @relation("StaffMember_employmentType")
+
+  @@unique([schoolId, id])
+}
+
+model StaffMember {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffMember_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  personId String @unique @db.Uuid
+  person Person @relation("StaffMember_person", fields: [schoolId, personId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // The present ID. All IDs are in StaffEmployeeIdHistory.
+  employeeId String
+  dateJoined DateTime? @db.Date
+  jobTitle String
+  employmentTypeId String? @db.Uuid
+  employmentType StaffEmploymentType? @relation("StaffMember_employmentType", fields: [schoolId, employmentTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  phone String?
+  emergencyContactName String?
+  emergencyContactPhone String?
+  emergencyContactRelationship String?
+  // Empty while the person has only a short borrower record.
+  state StaffState?
+  everApproved Boolean @default(false)
+  beganAsShortRecord Boolean @default(false)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffEmployeeIdHistories StaffEmployeeIdHistory[] @relation("StaffEmployeeIdHistory_staffMember")
+  staffTypeChanges StaffTypeChange[] @relation("StaffTypeChange_staffMember")
+  staffQualifications StaffQualification[] @relation("StaffQualification_staffMember")
+  staffDocuments StaffDocument[] @relation("StaffDocument_staffMember")
+  staffDocumentDeletions StaffDocumentDeletion[] @relation("StaffDocumentDeletion_staffMember")
+  staffSubmissions StaffSubmission[] @relation("StaffSubmission_staffMember")
+  staffEditors StaffEditor[] @relation("StaffEditor_staffMember")
+  staffChangeRequests StaffChangeRequest[] @relation("StaffChangeRequest_staffMember")
+  classTeacherAssignments ClassTeacherAssignment[] @relation("ClassTeacherAssignment_staffMember")
+  subjectAssignments SubjectAssignment[] @relation("SubjectAssignment_staffMember")
+  sectionHeadAssignments SectionHeadAssignment[] @relation("SectionHeadAssignment_staffMember")
+  coordinatorAssignments CoordinatorAssignment[] @relation("CoordinatorAssignment_staffMember")
+  staffAttendanceDays StaffAttendanceDay[] @relation("StaffAttendanceDay_staffMember")
+  staffLeaveRequests StaffLeaveRequest[] @relation("StaffLeaveRequest_staffMember")
+  staffLeavings StaffLeaving[] @relation("StaffLeaving_staffMember")
+  staffReturns StaffReturn[] @relation("StaffReturn_staffMember")
+  staffPerformanceNotes StaffPerformanceNote[] @relation("StaffPerformanceNote_staffMember")
+  timetableUnavailabilities TimetableUnavailability[] @relation("TimetableUnavailability_staffMember")
+  timetablePartTeachers TimetablePartTeacher[] @relation("TimetablePartTeacher_staffMember")
+  timetableCoverNeeds TimetableCoverNeed[] @relation("TimetableCoverNeed_staffMember")
+  timetableCoverArrangementsAsAwayStaff TimetableCoverArrangement[] @relation("TimetableCoverArrangement_awayStaff")
+  timetableCoverArrangementsAsStaffMember TimetableCoverArrangement[] @relation("TimetableCoverArrangement_staffMember")
+  registerReliefAssignments RegisterReliefAssignment[] @relation("RegisterReliefAssignment_staffMember")
+  academicLessonPlans AcademicLessonPlan[] @relation("AcademicLessonPlan_teacher")
+  academicAssignments AcademicAssignment[] @relation("AcademicAssignment_setBy")
+  academicComments AcademicComment[] @relation("AcademicComment_writer")
+  inChargeAssignments InChargeAssignment[] @relation("InChargeAssignment_staffMember")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, personId])
+  @@index([schoolId, state])
+  @@index([schoolId, employeeId])
+  @@index([schoolId, jobTitle])
+  @@index([schoolId, employmentTypeId])
+}
+
+model StaffEmployeeIdHistory {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffEmployeeIdHistory_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffEmployeeIdHistory_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  number String
+  from DateTime @db.Date
+  // empty for the present ID
+  to DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+}
+
+// The reason a type was changed (STA-02). Who and when are createdById and createdAt.
+model StaffTypeChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffTypeChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffTypeChange_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  from PersonType
+  to PersonType
+  reason String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+}
+
+model StaffQualification {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffQualification_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffQualification_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  institution String
+  year Int
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StaffQualification_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("StaffQualification_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+model StaffDocumentType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffDocumentType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffDocuments StaffDocument[] @relation("StaffDocument_type")
+  staffDocumentDeletions StaffDocumentDeletion[] @relation("StaffDocumentDeletion_type")
+
+  @@unique([schoolId, id])
+}
+
+model StaffDocument {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffDocument_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffDocument_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type StaffDocumentType @relation("StaffDocument_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  fileId String @db.Uuid
+  file StoredFile @relation("StaffDocument_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  removedAt DateTime? @db.Timestamptz(3)
+  removedById String? @db.Uuid
+  removedBy Account? @relation("StaffDocument_removedBy", fields: [removedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+  @@index([schoolId, typeId])
+  @@index([schoolId, fileId])
+  @@index([removedById])
+}
+
+// All that is kept of a permanently deleted document (STA-25).
+model StaffDocumentDeletion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffDocumentDeletion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffDocumentDeletion_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type StaffDocumentType @relation("StaffDocumentDeletion_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  deletedById String @db.Uuid
+  deletedBy Account @relation("StaffDocumentDeletion_deletedBy", fields: [deletedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deletedAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+  @@index([schoolId, typeId])
+  @@index([deletedById])
+}
+
+model StaffSubmission {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffSubmission_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffSubmission_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  submittedById String @db.Uuid
+  submittedBy Account @relation("StaffSubmission_submittedBy", fields: [submittedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decision StaffSubmissionDecision @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("StaffSubmission_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, decision, createdAt])
+  @@index([schoolId, staffMemberId])
+  @@index([submittedById])
+  @@index([decidedById])
+}
+
+// Who created or edited the present Draft, so that none of them can approve it.
+// The database empties the list when the record is approved.
+model StaffEditor {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffEditor_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffEditor_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  accountId String @db.Uuid
+  account Account @relation("StaffEditor_account", fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, staffMemberId, accountId])
+  @@index([accountId])
+}
+
+model StaffChangeRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffChangeRequest_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffChangeRequest_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  // field names and new values
+  changes Json
+  baseVersion Int
+  status StaffChangeStatus @default(WAITING)
+  requestedById String @db.Uuid
+  requestedBy Account @relation("StaffChangeRequest_requestedBy", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("StaffChangeRequest_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, createdAt])
+  @@index([schoolId, staffMemberId])
+  @@index([requestedById])
+  @@index([decidedById])
+}
+
+// An import or a photo batch. Unconfirmed ones are removed, with their files,
+// after expiresAt.
+model StaffImport {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffImport_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  kind StaffImportKind
+  status StaffImportStatus @default(CHECKED)
+  // the spreadsheet; photo files are on the items
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StaffImport_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  expiresAt DateTime @db.Timestamptz(3)
+  confirmedById String? @db.Uuid
+  confirmedBy Account? @relation("StaffImport_confirmedBy", fields: [confirmedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffImportItems StaffImportItem[] @relation("StaffImportItem_import")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, expiresAt])
+  @@index([schoolId, fileId])
+  @@index([confirmedById])
+}
+
+model StaffImportItem {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffImportItem_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  importId String @db.Uuid
+  import StaffImport @relation("StaffImportItem_import", fields: [schoolId, importId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  position Int
+  fileName String?
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StaffImportItem_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // nofk: matched or created record; the result is kept if it is discarded
+  staffMemberId String? @db.Uuid
+  // the parsed row, saved on confirmation
+  data Json?
+  valid Boolean
+  errors Json @default("[]")
+  warnings Json @default("[]")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, importId, position])
+  @@index([schoolId, fileId])
+}
+
+model ClassTeacherAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("ClassTeacherAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("ClassTeacherAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("ClassTeacherAssignment_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  effectiveEndDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_classTeacherAssignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, startDate])
+  @@index([schoolId, classId, startDate])
+}
+
+model SubjectAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SubjectAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("SubjectAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("SubjectAssignment_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  classId String @db.Uuid
+  schoolClass SchoolClass @relation("SubjectAssignment_schoolClass", fields: [schoolId, classId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  effectiveEndDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_subjectAssignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, startDate])
+  @@index([schoolId, classId, subjectId])
+  @@index([schoolId, subjectId])
+}
+
+model SectionHeadAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("SectionHeadAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("SectionHeadAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  sectionId String @db.Uuid
+  section Section @relation("SectionHeadAssignment_section", fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  effectiveEndDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_sectionHeadAssignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, startDate])
+  @@index([schoolId, sectionId, startDate])
+}
+
+// Subject coordinator (STA-68). No grade rows means every grade that offers it.
+model CoordinatorAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CoordinatorAssignment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("CoordinatorAssignment_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  subjectId String @db.Uuid
+  subject Subject @relation("CoordinatorAssignment_subject", fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startDate DateTime @db.Date
+  endDate DateTime? @db.Date
+  effectiveEndDate DateTime? @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  grants Grant[] @relation("Grant_coordinatorAssignment")
+  coordinatorAssignmentGrades CoordinatorAssignmentGrade[] @relation("CoordinatorAssignmentGrade_assignment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, startDate])
+  @@index([schoolId, subjectId, startDate])
+}
+
+model CoordinatorAssignmentGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("CoordinatorAssignmentGrade_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assignmentId String @db.Uuid
+  assignment CoordinatorAssignment @relation("CoordinatorAssignmentGrade_assignment", fields: [schoolId, assignmentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  gradeId String @db.Uuid
+  grade Grade @relation("CoordinatorAssignmentGrade_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, assignmentId, gradeId])
+  @@index([schoolId, gradeId])
+}
+
+// Only marked days have a row. Changes are recorded in ActivityEntry.
+model StaffAttendanceDay {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffAttendanceDay_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffAttendanceDay_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  status StaffAttendanceStatus
+  arrivalTime DateTime? @db.Time(0)
+  departureTime DateTime? @db.Time(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, staffMemberId, date])
+  @@index([schoolId, date])
+}
+
+model StaffLeaveType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffLeaveType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  // days; empty means no limit
+  yearlyAllowance Decimal? @db.Decimal(5, 1)
+  medical Boolean @default(false)
+  asksReason Boolean @default(false)
+  archived Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffLeaveRequests StaffLeaveRequest[] @relation("StaffLeaveRequest_type")
+
+  @@unique([schoolId, id])
+}
+
+// Days counted and balances are worked out from the calendar, never stored.
+model StaffLeaveRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffLeaveRequest_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffLeaveRequest_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type StaffLeaveType @relation("StaffLeaveRequest_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  firstDate DateTime @db.Date
+  lastDate DateTime @db.Date
+  portion StaffLeavePortion @default(FULL_DAYS)
+  reason String?
+  status StaffLeaveStatus @default(WAITING)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("StaffLeaveRequest_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  decisionReason String?
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffLeaveChanges StaffLeaveChange[] @relation("StaffLeaveChange_request")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, firstDate])
+  @@index([schoolId, status, firstDate])
+  @@index([schoolId, typeId])
+  @@index([decidedById])
+}
+
+// Each change after the decision, or a cancellation: who, when and why.
+model StaffLeaveChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffLeaveChange_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requestId String @db.Uuid
+  request StaffLeaveRequest @relation("StaffLeaveChange_request", fields: [schoolId, requestId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  kind StaffLeaveChangeKind
+  changedById String @db.Uuid
+  changedBy Account @relation("StaffLeaveChange_changedBy", fields: [changedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reason String?
+  previousFirstDate DateTime @db.Date
+  previousLastDate DateTime @db.Date
+  previousPortion StaffLeavePortion
+  newFirstDate DateTime? @db.Date
+  newLastDate DateTime? @db.Date
+  newPortion StaffLeavePortion?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, requestId, createdAt])
+  @@index([changedById])
+}
+
+model StaffLeaving {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffLeaving_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffLeaving_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  kind StaffLeavingKind
+  date DateTime @db.Date
+  reason String
+  fromState StaffPriorState
+  undoneAt DateTime? @db.Timestamptz(3)
+  undoneById String? @db.Uuid
+  undoneBy Account? @relation("StaffLeaving_undoneBy", fields: [undoneById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  undoReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, createdAt])
+  @@index([undoneById])
+}
+
+model StaffReturn {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffReturn_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffReturn_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  // the record as it was, used to cancel the return
+  before Json
+  newEmployeeId String?
+  outcome StaffReturnOutcome @default(OPEN)
+  endedById String? @db.Uuid
+  endedBy Account? @relation("StaffReturn_endedBy", fields: [endedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  endedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId])
+  @@index([endedById])
+}
+
+// Restricted: opened only by the performance capabilities. Never deleted.
+model StaffPerformanceNote {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffPerformanceNote_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staffMemberId String @db.Uuid
+  staffMember StaffMember @relation("StaffPerformanceNote_staffMember", fields: [schoolId, staffMemberId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  title String
+  text String?
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StaffPerformanceNote_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  staffPerformanceNoteVersions StaffPerformanceNoteVersion[] @relation("StaffPerformanceNoteVersion_note")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, staffMemberId, date])
+  @@index([schoolId, fileId])
+}
+
+// Written by the database whenever a note is corrected (STA-62).
+model StaffPerformanceNoteVersion {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffPerformanceNoteVersion_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  noteId String @db.Uuid
+  note StaffPerformanceNote @relation("StaffPerformanceNoteVersion_note", fields: [schoolId, noteId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  date DateTime @db.Date
+  title String
+  text String?
+  fileId String? @db.Uuid
+  file StoredFile? @relation("StaffPerformanceNoteVersion_file", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  writtenById String? @db.Uuid
+  writtenBy Account? @relation("StaffPerformanceNoteVersion_writtenBy", fields: [writtenById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  writtenAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, noteId, writtenAt])
+  @@index([schoolId, fileId])
+  @@index([writtenById])
+}
+
+model StaffSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("StaffSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // STA-47; empty means no limit
+  weeklyPeriodLimit Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+}
