@@ -230,6 +230,48 @@ CREATE TYPE "LibraryReservationStatus" AS ENUM ('WAITING', 'READY', 'COLLECTED',
 -- CreateEnum
 CREATE TYPE "LibraryCopyEventType" AS ENUM ('LOST', 'DAMAGED', 'REPAIRED', 'FOUND', 'WITHDRAWN', 'RESTORED');
 
+-- CreateEnum
+CREATE TYPE "FinanceListState" AS ENUM ('ACTIVE', 'RETIRED');
+
+-- CreateEnum
+CREATE TYPE "FinanceChargePeriod" AS ENUM ('ONCE', 'EACH_TERM', 'EACH_YEAR');
+
+-- CreateEnum
+CREATE TYPE "FinanceConcessionKind" AS ENUM ('PERCENTAGE', 'FIXED_AMOUNT');
+
+-- CreateEnum
+CREATE TYPE "FinanceChargeSource" AS ENUM ('ISSUED', 'INDIVIDUAL', 'LIBRARY_FINE');
+
+-- CreateEnum
+CREATE TYPE "FinanceChargeState" AS ENUM ('OPEN', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "FinanceConcessionState" AS ENUM ('PROPOSED', 'APPROVED', 'DECLINED', 'ENDED');
+
+-- CreateEnum
+CREATE TYPE "FinancePaymentMethod" AS ENUM ('CASH', 'BANK_DEPOSIT');
+
+-- CreateEnum
+CREATE TYPE "FinanceEntryState" AS ENUM ('VALID', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "FinanceReceiptKind" AS ENUM ('PAYMENT', 'OTHER_INCOME');
+
+-- CreateEnum
+CREATE TYPE "FinanceRefundState" AS ENUM ('PROPOSED', 'APPROVED', 'PAID', 'DECLINED', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "FinanceRefundMethod" AS ENUM ('CASH', 'BANK_TRANSFER');
+
+-- CreateEnum
+CREATE TYPE "FinanceExpenseState" AS ENUM ('WAITING', 'RECORDED', 'DECLINED', 'CANCELLED');
+
+-- CreateEnum
+CREATE TYPE "FinanceMonthState" AS ENUM ('CLOSED', 'REOPENED');
+
+-- CreateEnum
+CREATE TYPE "FinanceCounterKind" AS ENUM ('RECEIPT', 'EXPENSE');
+
 -- CreateTable
 CREATE TABLE "SchoolCode" (
     "code" TEXT NOT NULL,
@@ -3754,6 +3796,8 @@ CREATE TABLE "LibraryFinePayment" (
     "amount" DECIMAL(14, 2) NOT NULL,
     "paidAt" TIMESTAMPTZ(3) NOT NULL,
     "recordedById" UUID NOT NULL,
+    "fromFinance" BOOLEAN NOT NULL DEFAULT false,
+    "cancelledAt" TIMESTAMPTZ(3),
     "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" UUID,
     "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -3803,6 +3847,371 @@ CREATE TABLE "LibraryStocktakeScan" (
     "updatedById" UUID,
 
     CONSTRAINT "LibraryStocktakeScan_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceFund" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "state" "FinanceListState" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceFund_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceChargeType" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "fundId" UUID NOT NULL,
+    "period" "FinanceChargePeriod" NOT NULL,
+    "system" BOOLEAN NOT NULL DEFAULT false,
+    "state" "FinanceListState" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceChargeType_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceFeeAmount" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "chargeTypeId" UUID NOT NULL,
+    "yearId" UUID NOT NULL,
+    "termId" UUID,
+    "gradeId" UUID,
+    "streamId" UUID,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceFeeAmount_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceConcessionType" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "kind" "FinanceConcessionKind" NOT NULL,
+    "value" DECIMAL(14, 2) NOT NULL,
+    "state" "FinanceListState" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceConcessionType_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceIncomeCategory" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "state" "FinanceListState" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceIncomeCategory_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceExpenseCategory" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "state" "FinanceListState" NOT NULL DEFAULT 'ACTIVE',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceExpenseCategory_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceSettings" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "receiptPrefix" TEXT,
+    "receiptMinDigits" INTEGER NOT NULL DEFAULT 5,
+    "expenseApprovalLimit" DECIMAL(14, 2),
+    "libraryFineFundId" UUID NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceSettings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceCounter" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "kind" "FinanceCounterKind" NOT NULL,
+    "last" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceCounter_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceCharge" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "studentId" UUID NOT NULL,
+    "chargeTypeId" UUID NOT NULL,
+    "fundId" UUID NOT NULL,
+    "yearId" UUID,
+    "termId" UUID,
+    "period" "FinanceChargePeriod" NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "dueDate" DATE NOT NULL,
+    "source" "FinanceChargeSource" NOT NULL,
+    "note" TEXT,
+    "libraryFineId" UUID,
+    "issuedById" UUID,
+    "state" "FinanceChargeState" NOT NULL DEFAULT 'OPEN',
+    "cancelReason" TEXT,
+    "cancelledById" UUID,
+    "cancelledAt" TIMESTAMPTZ(3),
+    "waivedAmount" DECIMAL(14, 2),
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceCharge_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceConcession" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "studentId" UUID NOT NULL,
+    "typeId" UUID NOT NULL,
+    "kind" "FinanceConcessionKind" NOT NULL,
+    "value" DECIMAL(14, 2) NOT NULL,
+    "startsInTermId" UUID,
+    "startsInYearId" UUID,
+    "endsOn" DATE,
+    "reason" TEXT NOT NULL,
+    "appliesToOpen" BOOLEAN NOT NULL,
+    "state" "FinanceConcessionState" NOT NULL DEFAULT 'PROPOSED',
+    "proposedById" UUID NOT NULL,
+    "decidedById" UUID,
+    "decidedAt" TIMESTAMPTZ(3),
+    "declineReason" TEXT,
+    "endedById" UUID,
+    "endedAt" TIMESTAMPTZ(3),
+    "endReason" TEXT,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceConcession_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceConcessionChargeType" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "concessionId" UUID NOT NULL,
+    "chargeTypeId" UUID NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceConcessionChargeType_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceReceipt" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "number" INTEGER NOT NULL DEFAULT 0,
+    "text" TEXT NOT NULL DEFAULT '',
+    "kind" "FinanceReceiptKind" NOT NULL,
+    "state" "FinanceEntryState" NOT NULL DEFAULT 'VALID',
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceReceipt_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinancePayment" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "studentId" UUID NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "date" DATE NOT NULL,
+    "method" "FinancePaymentMethod" NOT NULL,
+    "bankSlip" TEXT,
+    "payerName" TEXT NOT NULL,
+    "receiptId" UUID NOT NULL,
+    "state" "FinanceEntryState" NOT NULL DEFAULT 'VALID',
+    "cancelReason" TEXT,
+    "cancelledById" UUID,
+    "cancelledAt" TIMESTAMPTZ(3),
+    "recordedById" UUID NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinancePayment_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinancePaymentAllocation" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "paymentId" UUID NOT NULL,
+    "chargeId" UUID NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "atReceipt" BOOLEAN NOT NULL DEFAULT false,
+    "releasedAt" TIMESTAMPTZ(3),
+    "libraryFinePaymentId" UUID,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinancePaymentAllocation_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceOtherIncome" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "fundId" UUID NOT NULL,
+    "categoryId" UUID NOT NULL,
+    "date" DATE NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "payerName" TEXT NOT NULL,
+    "method" "FinancePaymentMethod" NOT NULL,
+    "description" TEXT,
+    "receiptId" UUID NOT NULL,
+    "state" "FinanceEntryState" NOT NULL DEFAULT 'VALID',
+    "cancelReason" TEXT,
+    "cancelledById" UUID,
+    "cancelledAt" TIMESTAMPTZ(3),
+    "recordedById" UUID NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceOtherIncome_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceRefund" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "studentId" UUID NOT NULL,
+    "paymentId" UUID,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "reason" TEXT NOT NULL,
+    "state" "FinanceRefundState" NOT NULL DEFAULT 'PROPOSED',
+    "proposedById" UUID NOT NULL,
+    "decidedById" UUID,
+    "decidedAt" TIMESTAMPTZ(3),
+    "declineReason" TEXT,
+    "paidOn" DATE,
+    "paidBy" "FinanceRefundMethod",
+    "reference" TEXT,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceRefund_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceExpense" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "number" TEXT NOT NULL DEFAULT '',
+    "fundId" UUID NOT NULL,
+    "categoryId" UUID NOT NULL,
+    "payee" TEXT NOT NULL,
+    "date" DATE NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "description" TEXT,
+    "reference" TEXT,
+    "billId" UUID,
+    "state" "FinanceExpenseState" NOT NULL DEFAULT 'WAITING',
+    "recordedById" UUID NOT NULL,
+    "decidedById" UUID,
+    "decidedAt" TIMESTAMPTZ(3),
+    "cancelReason" TEXT,
+    "cancelledById" UUID,
+    "cancelledAt" TIMESTAMPTZ(3),
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceExpense_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceBudget" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "fundId" UUID NOT NULL,
+    "yearId" UUID NOT NULL,
+    "categoryId" UUID NOT NULL,
+    "amount" DECIMAL(14, 2) NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceBudget_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "FinanceMonthClosing" (
+    "id" UUID NOT NULL,
+    "schoolId" UUID NOT NULL,
+    "month" DATE NOT NULL,
+    "state" "FinanceMonthState" NOT NULL DEFAULT 'CLOSED',
+    "closedById" UUID NOT NULL,
+    "closedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "reopenedById" UUID,
+    "reopenReason" TEXT,
+    "reopenedAt" TIMESTAMPTZ(3),
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdById" UUID,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedById" UUID,
+
+    CONSTRAINT "FinanceMonthClosing_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -6083,6 +6492,264 @@ CREATE INDEX "LibraryStocktakeScan_schoolId_stocktakeId_barcode_idx" ON "Library
 CREATE INDEX "LibraryStocktakeScan_schoolId_shelfId_idx" ON "LibraryStocktakeScan"("schoolId", "shelfId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "FinanceFund_schoolId_id_key" ON "FinanceFund"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceChargeType_schoolId_id_key" ON "FinanceChargeType"("schoolId", "id");
+
+-- CreateIndex
+CREATE INDEX "FinanceChargeType_schoolId_fundId_idx" ON "FinanceChargeType"("schoolId", "fundId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceFeeAmount_schoolId_id_key" ON "FinanceFeeAmount"("schoolId", "id");
+
+-- CreateIndex
+CREATE INDEX "FinanceFeeAmount_schoolId_chargeTypeId_yearId_idx" ON "FinanceFeeAmount"("schoolId", "chargeTypeId", "yearId");
+
+-- CreateIndex
+CREATE INDEX "FinanceFeeAmount_schoolId_yearId_idx" ON "FinanceFeeAmount"("schoolId", "yearId");
+
+-- CreateIndex
+CREATE INDEX "FinanceFeeAmount_schoolId_termId_idx" ON "FinanceFeeAmount"("schoolId", "termId");
+
+-- CreateIndex
+CREATE INDEX "FinanceFeeAmount_schoolId_gradeId_idx" ON "FinanceFeeAmount"("schoolId", "gradeId");
+
+-- CreateIndex
+CREATE INDEX "FinanceFeeAmount_schoolId_streamId_idx" ON "FinanceFeeAmount"("schoolId", "streamId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceConcessionType_schoolId_id_key" ON "FinanceConcessionType"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceIncomeCategory_schoolId_id_key" ON "FinanceIncomeCategory"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceExpenseCategory_schoolId_id_key" ON "FinanceExpenseCategory"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceSettings_schoolId_id_key" ON "FinanceSettings"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceSettings_schoolId_key" ON "FinanceSettings"("schoolId");
+
+-- CreateIndex
+CREATE INDEX "FinanceSettings_schoolId_libraryFineFundId_idx" ON "FinanceSettings"("schoolId", "libraryFineFundId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceCounter_schoolId_id_key" ON "FinanceCounter"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceCounter_schoolId_kind_key" ON "FinanceCounter"("schoolId", "kind");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceCharge_libraryFineId_key" ON "FinanceCharge"("libraryFineId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceCharge_schoolId_id_key" ON "FinanceCharge"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceCharge_schoolId_libraryFineId_key" ON "FinanceCharge"("schoolId", "libraryFineId");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_studentId_state_idx" ON "FinanceCharge"("schoolId", "studentId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_state_dueDate_idx" ON "FinanceCharge"("schoolId", "state", "dueDate");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_chargeTypeId_idx" ON "FinanceCharge"("schoolId", "chargeTypeId");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_fundId_idx" ON "FinanceCharge"("schoolId", "fundId");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_yearId_idx" ON "FinanceCharge"("schoolId", "yearId");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_schoolId_termId_idx" ON "FinanceCharge"("schoolId", "termId");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_issuedById_idx" ON "FinanceCharge"("issuedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceCharge_cancelledById_idx" ON "FinanceCharge"("cancelledById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceConcession_schoolId_id_key" ON "FinanceConcession"("schoolId", "id");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_schoolId_studentId_state_idx" ON "FinanceConcession"("schoolId", "studentId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_schoolId_state_idx" ON "FinanceConcession"("schoolId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_schoolId_typeId_idx" ON "FinanceConcession"("schoolId", "typeId");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_schoolId_startsInTermId_idx" ON "FinanceConcession"("schoolId", "startsInTermId");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_schoolId_startsInYearId_idx" ON "FinanceConcession"("schoolId", "startsInYearId");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_proposedById_idx" ON "FinanceConcession"("proposedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_decidedById_idx" ON "FinanceConcession"("decidedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcession_endedById_idx" ON "FinanceConcession"("endedById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceConcessionChargeType_schoolId_id_key" ON "FinanceConcessionChargeType"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceConcessionChargeType_schoolId_concessionId_chargeTyp_key" ON "FinanceConcessionChargeType"("schoolId", "concessionId", "chargeTypeId");
+
+-- CreateIndex
+CREATE INDEX "FinanceConcessionChargeType_schoolId_chargeTypeId_idx" ON "FinanceConcessionChargeType"("schoolId", "chargeTypeId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceReceipt_schoolId_id_key" ON "FinanceReceipt"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceReceipt_schoolId_number_key" ON "FinanceReceipt"("schoolId", "number");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePayment_receiptId_key" ON "FinancePayment"("receiptId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePayment_schoolId_id_key" ON "FinancePayment"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePayment_schoolId_receiptId_key" ON "FinancePayment"("schoolId", "receiptId");
+
+-- CreateIndex
+CREATE INDEX "FinancePayment_schoolId_date_idx" ON "FinancePayment"("schoolId", "date");
+
+-- CreateIndex
+CREATE INDEX "FinancePayment_schoolId_studentId_state_idx" ON "FinancePayment"("schoolId", "studentId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinancePayment_cancelledById_idx" ON "FinancePayment"("cancelledById");
+
+-- CreateIndex
+CREATE INDEX "FinancePayment_recordedById_idx" ON "FinancePayment"("recordedById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePaymentAllocation_libraryFinePaymentId_key" ON "FinancePaymentAllocation"("libraryFinePaymentId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePaymentAllocation_schoolId_id_key" ON "FinancePaymentAllocation"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinancePaymentAllocation_schoolId_libraryFinePaymentId_key" ON "FinancePaymentAllocation"("schoolId", "libraryFinePaymentId");
+
+-- CreateIndex
+CREATE INDEX "FinancePaymentAllocation_schoolId_paymentId_idx" ON "FinancePaymentAllocation"("schoolId", "paymentId");
+
+-- CreateIndex
+CREATE INDEX "FinancePaymentAllocation_schoolId_chargeId_idx" ON "FinancePaymentAllocation"("schoolId", "chargeId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceOtherIncome_receiptId_key" ON "FinanceOtherIncome"("receiptId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceOtherIncome_schoolId_id_key" ON "FinanceOtherIncome"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceOtherIncome_schoolId_receiptId_key" ON "FinanceOtherIncome"("schoolId", "receiptId");
+
+-- CreateIndex
+CREATE INDEX "FinanceOtherIncome_schoolId_date_idx" ON "FinanceOtherIncome"("schoolId", "date");
+
+-- CreateIndex
+CREATE INDEX "FinanceOtherIncome_schoolId_fundId_idx" ON "FinanceOtherIncome"("schoolId", "fundId");
+
+-- CreateIndex
+CREATE INDEX "FinanceOtherIncome_schoolId_categoryId_idx" ON "FinanceOtherIncome"("schoolId", "categoryId");
+
+-- CreateIndex
+CREATE INDEX "FinanceOtherIncome_cancelledById_idx" ON "FinanceOtherIncome"("cancelledById");
+
+-- CreateIndex
+CREATE INDEX "FinanceOtherIncome_recordedById_idx" ON "FinanceOtherIncome"("recordedById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceRefund_schoolId_id_key" ON "FinanceRefund"("schoolId", "id");
+
+-- CreateIndex
+CREATE INDEX "FinanceRefund_schoolId_state_idx" ON "FinanceRefund"("schoolId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceRefund_schoolId_studentId_state_idx" ON "FinanceRefund"("schoolId", "studentId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceRefund_schoolId_paymentId_idx" ON "FinanceRefund"("schoolId", "paymentId");
+
+-- CreateIndex
+CREATE INDEX "FinanceRefund_proposedById_idx" ON "FinanceRefund"("proposedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceRefund_decidedById_idx" ON "FinanceRefund"("decidedById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceExpense_schoolId_id_key" ON "FinanceExpense"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceExpense_schoolId_number_key" ON "FinanceExpense"("schoolId", "number");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_schoolId_date_idx" ON "FinanceExpense"("schoolId", "date");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_schoolId_state_idx" ON "FinanceExpense"("schoolId", "state");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_schoolId_fundId_idx" ON "FinanceExpense"("schoolId", "fundId");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_schoolId_categoryId_idx" ON "FinanceExpense"("schoolId", "categoryId");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_schoolId_billId_idx" ON "FinanceExpense"("schoolId", "billId");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_recordedById_idx" ON "FinanceExpense"("recordedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_decidedById_idx" ON "FinanceExpense"("decidedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceExpense_cancelledById_idx" ON "FinanceExpense"("cancelledById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceBudget_schoolId_id_key" ON "FinanceBudget"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceBudget_schoolId_fundId_yearId_categoryId_key" ON "FinanceBudget"("schoolId", "fundId", "yearId", "categoryId");
+
+-- CreateIndex
+CREATE INDEX "FinanceBudget_schoolId_yearId_idx" ON "FinanceBudget"("schoolId", "yearId");
+
+-- CreateIndex
+CREATE INDEX "FinanceBudget_schoolId_categoryId_idx" ON "FinanceBudget"("schoolId", "categoryId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceMonthClosing_schoolId_id_key" ON "FinanceMonthClosing"("schoolId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "FinanceMonthClosing_schoolId_month_key" ON "FinanceMonthClosing"("schoolId", "month");
+
+-- CreateIndex
+CREATE INDEX "FinanceMonthClosing_closedById_idx" ON "FinanceMonthClosing"("closedById");
+
+-- CreateIndex
+CREATE INDEX "FinanceMonthClosing_reopenedById_idx" ON "FinanceMonthClosing"("reopenedById");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Department_schoolId_id_key" ON "Department"("schoolId", "id");
 
 -- CreateIndex
@@ -8016,6 +8683,216 @@ ALTER TABLE "LibraryStocktakeScan" ADD CONSTRAINT "LibraryStocktakeScan_schoolId
 
 -- AddForeignKey
 ALTER TABLE "LibraryStocktakeScan" ADD CONSTRAINT "LibraryStocktakeScan_schoolId_shelfId_fkey" FOREIGN KEY ("schoolId", "shelfId") REFERENCES "LibraryShelf"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFund" ADD CONSTRAINT "FinanceFund_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceChargeType" ADD CONSTRAINT "FinanceChargeType_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceChargeType" ADD CONSTRAINT "FinanceChargeType_schoolId_fundId_fkey" FOREIGN KEY ("schoolId", "fundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_chargeTypeId_fkey" FOREIGN KEY ("schoolId", "chargeTypeId") REFERENCES "FinanceChargeType"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_yearId_fkey" FOREIGN KEY ("schoolId", "yearId") REFERENCES "AcademicYear"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_termId_fkey" FOREIGN KEY ("schoolId", "termId") REFERENCES "Term"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_gradeId_fkey" FOREIGN KEY ("schoolId", "gradeId") REFERENCES "Grade"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_schoolId_streamId_fkey" FOREIGN KEY ("schoolId", "streamId") REFERENCES "Stream"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcessionType" ADD CONSTRAINT "FinanceConcessionType_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceIncomeCategory" ADD CONSTRAINT "FinanceIncomeCategory_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpenseCategory" ADD CONSTRAINT "FinanceExpenseCategory_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceSettings" ADD CONSTRAINT "FinanceSettings_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceSettings" ADD CONSTRAINT "FinanceSettings_schoolId_libraryFineFundId_fkey" FOREIGN KEY ("schoolId", "libraryFineFundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCounter" ADD CONSTRAINT "FinanceCounter_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_studentId_fkey" FOREIGN KEY ("schoolId", "studentId") REFERENCES "Student"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_chargeTypeId_fkey" FOREIGN KEY ("schoolId", "chargeTypeId") REFERENCES "FinanceChargeType"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_fundId_fkey" FOREIGN KEY ("schoolId", "fundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_yearId_fkey" FOREIGN KEY ("schoolId", "yearId") REFERENCES "AcademicYear"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_termId_fkey" FOREIGN KEY ("schoolId", "termId") REFERENCES "Term"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_schoolId_libraryFineId_fkey" FOREIGN KEY ("schoolId", "libraryFineId") REFERENCES "LibraryFine"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_issuedById_fkey" FOREIGN KEY ("issuedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_cancelledById_fkey" FOREIGN KEY ("cancelledById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_schoolId_studentId_fkey" FOREIGN KEY ("schoolId", "studentId") REFERENCES "Student"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_schoolId_typeId_fkey" FOREIGN KEY ("schoolId", "typeId") REFERENCES "FinanceConcessionType"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_schoolId_startsInTermId_fkey" FOREIGN KEY ("schoolId", "startsInTermId") REFERENCES "Term"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_schoolId_startsInYearId_fkey" FOREIGN KEY ("schoolId", "startsInYearId") REFERENCES "AcademicYear"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_proposedById_fkey" FOREIGN KEY ("proposedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_decidedById_fkey" FOREIGN KEY ("decidedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_endedById_fkey" FOREIGN KEY ("endedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcessionChargeType" ADD CONSTRAINT "FinanceConcessionChargeType_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcessionChargeType" ADD CONSTRAINT "FinanceConcessionChargeType_schoolId_concessionId_fkey" FOREIGN KEY ("schoolId", "concessionId") REFERENCES "FinanceConcession"("schoolId", "id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceConcessionChargeType" ADD CONSTRAINT "FinanceConcessionChargeType_schoolId_chargeTypeId_fkey" FOREIGN KEY ("schoolId", "chargeTypeId") REFERENCES "FinanceChargeType"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceReceipt" ADD CONSTRAINT "FinanceReceipt_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_schoolId_studentId_fkey" FOREIGN KEY ("schoolId", "studentId") REFERENCES "Student"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_schoolId_receiptId_fkey" FOREIGN KEY ("schoolId", "receiptId") REFERENCES "FinanceReceipt"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_cancelledById_fkey" FOREIGN KEY ("cancelledById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePaymentAllocation" ADD CONSTRAINT "FinancePaymentAllocation_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePaymentAllocation" ADD CONSTRAINT "FinancePaymentAllocation_schoolId_paymentId_fkey" FOREIGN KEY ("schoolId", "paymentId") REFERENCES "FinancePayment"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePaymentAllocation" ADD CONSTRAINT "FinancePaymentAllocation_schoolId_chargeId_fkey" FOREIGN KEY ("schoolId", "chargeId") REFERENCES "FinanceCharge"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinancePaymentAllocation" ADD CONSTRAINT "FinancePaymentAllocation_schoolId_libraryFinePaymentId_fkey" FOREIGN KEY ("schoolId", "libraryFinePaymentId") REFERENCES "LibraryFinePayment"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_schoolId_fundId_fkey" FOREIGN KEY ("schoolId", "fundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_schoolId_categoryId_fkey" FOREIGN KEY ("schoolId", "categoryId") REFERENCES "FinanceIncomeCategory"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_schoolId_receiptId_fkey" FOREIGN KEY ("schoolId", "receiptId") REFERENCES "FinanceReceipt"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_cancelledById_fkey" FOREIGN KEY ("cancelledById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_schoolId_studentId_fkey" FOREIGN KEY ("schoolId", "studentId") REFERENCES "Student"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_schoolId_paymentId_fkey" FOREIGN KEY ("schoolId", "paymentId") REFERENCES "FinancePayment"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_proposedById_fkey" FOREIGN KEY ("proposedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_decidedById_fkey" FOREIGN KEY ("decidedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_schoolId_fundId_fkey" FOREIGN KEY ("schoolId", "fundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_schoolId_categoryId_fkey" FOREIGN KEY ("schoolId", "categoryId") REFERENCES "FinanceExpenseCategory"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_schoolId_billId_fkey" FOREIGN KEY ("schoolId", "billId") REFERENCES "StoredFile"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_decidedById_fkey" FOREIGN KEY ("decidedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_cancelledById_fkey" FOREIGN KEY ("cancelledById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceBudget" ADD CONSTRAINT "FinanceBudget_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceBudget" ADD CONSTRAINT "FinanceBudget_schoolId_fundId_fkey" FOREIGN KEY ("schoolId", "fundId") REFERENCES "FinanceFund"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceBudget" ADD CONSTRAINT "FinanceBudget_schoolId_yearId_fkey" FOREIGN KEY ("schoolId", "yearId") REFERENCES "AcademicYear"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceBudget" ADD CONSTRAINT "FinanceBudget_schoolId_categoryId_fkey" FOREIGN KEY ("schoolId", "categoryId") REFERENCES "FinanceExpenseCategory"("schoolId", "id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceMonthClosing" ADD CONSTRAINT "FinanceMonthClosing_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceMonthClosing" ADD CONSTRAINT "FinanceMonthClosing_closedById_fkey" FOREIGN KEY ("closedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "FinanceMonthClosing" ADD CONSTRAINT "FinanceMonthClosing_reopenedById_fkey" FOREIGN KEY ("reopenedById") REFERENCES "Account"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE "Department" ADD CONSTRAINT "Department_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
@@ -13448,7 +14325,7 @@ BEGIN
       PERFORM paideon_library_refuse('LibraryFine_fixed', 'A fine does not change; what is owed is cancelled once');
     END IF;
     IF NEW."cancelledAmount" IS NOT NULL AND OLD."cancelledAmount" IS NULL AND NEW."cancelledAmount" IS DISTINCT FROM
-       NEW."amount" - COALESCE((SELECT sum("amount") FROM "LibraryFinePayment" WHERE "fineId" = NEW."id"), 0) THEN
+       NEW."amount" - COALESCE((SELECT sum("amount") FROM "LibraryFinePayment" WHERE "fineId" = NEW."id" AND "cancelledAt" IS NULL), 0) THEN
       PERFORM paideon_library_refuse('LibraryFine_cancel_owed', 'Cancelling cancels what is still owed');
     END IF;
     RETURN NEW;
@@ -13482,7 +14359,10 @@ CREATE FUNCTION paideon_library_payment() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE f "LibraryFine"%ROWTYPE; paid numeric;
 BEGIN
   SELECT * INTO f FROM "LibraryFine" WHERE "id" = NEW."fineId" FOR NO KEY UPDATE;
-  SELECT COALESCE(sum("amount"), 0) INTO paid FROM "LibraryFinePayment" WHERE "fineId" = NEW."fineId";
+  SELECT COALESCE(sum("amount"), 0) INTO paid FROM "LibraryFinePayment" WHERE "fineId" = NEW."fineId" AND "cancelledAt" IS NULL;
+  IF NEW."cancelledAt" IS NOT NULL THEN
+    PERFORM paideon_library_refuse('LibraryFinePayment_fixed', 'A new payment is not cancelled');
+  END IF;
   IF NEW."amount" > f."amount" - paid - COALESCE(f."cancelledAmount", 0) THEN
     PERFORM paideon_library_refuse('LibraryFinePayment_too_large', 'The payment is more than the amount owed');
   END IF;
@@ -13492,7 +14372,18 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER "LibraryFinePayment_rules" BEFORE INSERT ON "LibraryFinePayment" FOR EACH ROW EXECUTE FUNCTION paideon_library_payment();
-CREATE TRIGGER "LibraryFinePayment_fixed" BEFORE UPDATE ON "LibraryFinePayment" FOR EACH ROW EXECUTE FUNCTION paideon_no_change();
+-- A payment never changes. Finance marks it cancelled, once, when the money is
+-- taken off again there (FIN-19, FIN-21); finance.sql guards that.
+CREATE FUNCTION paideon_library_payment_fixed() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE same text[] := ARRAY['updatedAt', 'updatedById', 'cancelledAt'];
+BEGIN
+  IF (to_jsonb(NEW) - same) <> (to_jsonb(OLD) - same)
+     OR (OLD."cancelledAt" IS NOT NULL AND NEW."cancelledAt" IS DISTINCT FROM OLD."cancelledAt") THEN
+    PERFORM paideon_library_refuse('LibraryFinePayment_fixed', 'A payment does not change');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "LibraryFinePayment_fixed" BEFORE UPDATE ON "LibraryFinePayment" FOR EACH ROW EXECUTE FUNCTION paideon_library_payment_fixed();
 
 -- ───── Stocktake (LIB-62) ─────
 ALTER TABLE "LibraryStocktake" ADD CONSTRAINT "LibraryStocktake_finished" CHECK (("finishedAt" IS NULL) = ("finishedById" IS NULL));
@@ -13518,3 +14409,1118 @@ CREATE TRIGGER "LibraryStocktakeShelf_open" BEFORE INSERT ON "LibraryStocktakeSh
 CREATE TRIGGER "LibraryStocktakeScan_open" BEFORE INSERT ON "LibraryStocktakeScan" FOR EACH ROW EXECUTE FUNCTION paideon_library_stocktake_open();
 ALTER TABLE "LibraryStocktakeScan" ADD CONSTRAINT "LibraryStocktakeScan_barcode" CHECK (btrim("barcode") <> '');
 CREATE TRIGGER "LibraryStocktakeScan_fixed" BEFORE UPDATE ON "LibraryStocktakeScan" FOR EACH ROW EXECUTE FUNCTION paideon_no_change();
+
+
+-- ===== Integrity rules: finance =====
+-- ═════════════════════════ Finance (FIN-01 to FIN-42) ═════════════════════════
+--
+-- Loaded after library.sql.
+--
+-- What the database writes by itself (the API must not write these):
+--   * for a new school: "School fund", the "Library fine" charge type, the
+--     settings and the two number counters
+--   * receipt number and text, expense number, expense state (waiting or recorded)
+--   * on a charge: fund and period (copied from the charge type)
+--   * on a concession: kind and value (copied from the type)
+--   * credit applied to a newly issued charge (FIN-17)
+--   * money taken off charges again when a charge is cancelled, a concession
+--     lowers a charge, a payment is cancelled or a refund is paid
+--   * library fines: the charge, the payment and receipt for money taken at the
+--     library, and the library's record of money taken at the accounts office
+--
+-- Order the API follows, each in one transaction:
+--   payment:      insert FinanceReceipt (kind PAYMENT), insert FinancePayment,
+--                 SELECT paideon_finance_apply(payment, chosen charges or NULL)
+--   other income: insert FinanceReceipt (kind OTHER_INCOME), insert FinanceOtherIncome
+--   concession:   insert FinanceConcession, then its FinanceConcessionChargeType rows
+--   fee amounts:  delete the rows of the charge type and year, insert the new ones
+
+-- ───── Helpers ─────
+-- Days and months are those of the school (Sri Lanka).
+CREATE FUNCTION paideon_finance_date(p_time timestamptz) RETURNS date LANGUAGE sql IMMUTABLE AS
+  $$ SELECT (p_time AT TIME ZONE 'Asia/Colombo')::date $$;
+CREATE FUNCTION paideon_finance_today() RETURNS date LANGUAGE sql STABLE AS
+  $$ SELECT paideon_finance_date(now()) $$;
+CREATE FUNCTION paideon_finance_refuse(p_constraint text, p_message text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION '%', p_message USING ERRCODE = 'check_violation', CONSTRAINT = p_constraint;
+END $$;
+CREATE FUNCTION paideon_finance_school_exists(p_school uuid) RETURNS boolean LANGUAGE sql STABLE AS
+  $$ SELECT EXISTS (SELECT 1 FROM "School" WHERE "id" = p_school) $$;
+-- True when only the named columns differ.
+CREATE FUNCTION paideon_finance_only(p_old jsonb, p_new jsonb, p_columns text[]) RETURNS boolean LANGUAGE sql IMMUTABLE AS
+  $$ SELECT (p_new - (p_columns || ARRAY['updatedAt', 'updatedById'])) = (p_old - (p_columns || ARRAY['updatedAt', 'updatedById'])) $$;
+
+-- ───── A new school (FIN-02, FIN-03, FIN-39) ─────
+CREATE FUNCTION paideon_finance_setup(p_school uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE fund uuid := gen_random_uuid();
+BEGIN
+  IF EXISTS (SELECT 1 FROM "FinanceSettings" WHERE "schoolId" = p_school) THEN RETURN; END IF;
+  INSERT INTO "FinanceFund" ("id", "schoolId", "name") VALUES (fund, p_school, 'School fund');
+  INSERT INTO "FinanceSettings" ("id", "schoolId", "libraryFineFundId") VALUES (gen_random_uuid(), p_school, fund);
+  INSERT INTO "FinanceChargeType" ("id", "schoolId", "name", "fundId", "period", "system")
+    VALUES (gen_random_uuid(), p_school, 'Library fine', fund, 'ONCE', true);
+  INSERT INTO "FinanceCounter" ("id", "schoolId", "kind") VALUES
+    (gen_random_uuid(), p_school, 'RECEIPT'), (gen_random_uuid(), p_school, 'EXPENSE');
+END $$;
+CREATE FUNCTION paideon_finance_new_school() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM paideon_finance_setup(NEW."id");
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "School_finance_setup" AFTER INSERT ON "School" FOR EACH ROW EXECUTE FUNCTION paideon_finance_new_school();
+
+-- ───── Nothing is deleted (FIN-41), except with the whole school ─────
+CREATE FUNCTION paideon_finance_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF paideon_finance_school_exists(OLD."schoolId") THEN
+    PERFORM paideon_finance_refuse(TG_TABLE_NAME || '_kept', 'Finance records are never permanently deleted');
+  END IF;
+  RETURN OLD;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['FinanceSettings', 'FinanceCounter', 'FinanceCharge', 'FinanceConcession',
+    'FinanceConcessionChargeType', 'FinanceReceipt', 'FinancePayment', 'FinancePaymentAllocation',
+    'FinanceOtherIncome', 'FinanceRefund', 'FinanceExpense', 'FinanceMonthClosing'] LOOP
+    EXECUTE format('CREATE TRIGGER %I BEFORE DELETE ON %I FOR EACH ROW EXECUTE FUNCTION paideon_finance_kept()', t || '_kept', t);
+  END LOOP;
+END $$;
+
+-- ───── Funds, lists and settings (FIN-02, FIN-03, FIN-11, FIN-39) ─────
+ALTER TABLE "FinanceFund" ADD CONSTRAINT "FinanceFund_text" CHECK (btrim("name") <> '');
+ALTER TABLE "FinanceChargeType" ADD CONSTRAINT "FinanceChargeType_text" CHECK (btrim("name") <> '');
+ALTER TABLE "FinanceIncomeCategory" ADD CONSTRAINT "FinanceIncomeCategory_text" CHECK (btrim("name") <> '');
+ALTER TABLE "FinanceExpenseCategory" ADD CONSTRAINT "FinanceExpenseCategory_text" CHECK (btrim("name") <> '');
+ALTER TABLE "FinanceConcessionType" ADD CONSTRAINT "FinanceConcessionType_values" CHECK (
+  btrim("name") <> '' AND "value" > 0 AND ("kind" <> 'PERCENTAGE' OR "value" <= 100));
+CREATE UNIQUE INDEX "FinanceFund_name" ON "FinanceFund"("schoolId", lower(btrim("name")));
+CREATE UNIQUE INDEX "FinanceChargeType_name" ON "FinanceChargeType"("schoolId", "fundId", lower(btrim("name")));
+CREATE UNIQUE INDEX "FinanceChargeType_one_system" ON "FinanceChargeType"("schoolId") WHERE "system";
+CREATE UNIQUE INDEX "FinanceConcessionType_name" ON "FinanceConcessionType"("schoolId", lower(btrim("name")));
+CREATE UNIQUE INDEX "FinanceIncomeCategory_name" ON "FinanceIncomeCategory"("schoolId", lower(btrim("name")));
+CREATE UNIQUE INDEX "FinanceExpenseCategory_name" ON "FinanceExpenseCategory"("schoolId", lower(btrim("name")));
+
+ALTER TABLE "FinanceSettings" ADD CONSTRAINT "FinanceSettings_values" CHECK (
+  "receiptMinDigits" BETWEEN 1 AND 10
+  AND ("receiptPrefix" IS NULL OR (btrim("receiptPrefix") <> '' AND length("receiptPrefix") <= 20))
+  AND ("expenseApprovalLimit" IS NULL OR "expenseApprovalLimit" >= 0));
+
+CREATE FUNCTION paideon_finance_settings_fund() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (SELECT "state" FROM "FinanceFund" WHERE "id" = NEW."libraryFineFundId" FOR SHARE) = 'RETIRED' THEN
+    PERFORM paideon_finance_refuse('FinanceSettings_fund_retired', 'The fund for library fines is a fund in use');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceSettings_fund" BEFORE INSERT OR UPDATE OF "libraryFineFundId" ON "FinanceSettings"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_settings_fund();
+-- The Library fine charge type follows the chosen fund.
+CREATE FUNCTION paideon_finance_settings_moved() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE "FinanceChargeType" SET "fundId" = NEW."libraryFineFundId", "updatedAt" = now(), "updatedById" = NEW."updatedById"
+   WHERE "schoolId" = NEW."schoolId" AND "system";
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinanceSettings_moved" AFTER UPDATE OF "libraryFineFundId" ON "FinanceSettings"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_settings_moved();
+
+CREATE FUNCTION paideon_finance_fund() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."state" = 'RETIRED' AND OLD."state" <> 'RETIRED'
+     AND EXISTS (SELECT 1 FROM "FinanceSettings" WHERE "libraryFineFundId" = NEW."id") THEN
+    PERFORM paideon_finance_refuse('FinanceFund_library_fines', 'Choose another fund for library fines first');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceFund_rules" BEFORE UPDATE ON "FinanceFund" FOR EACH ROW EXECUTE FUNCTION paideon_finance_fund();
+
+CREATE FUNCTION paideon_finance_charge_type() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE fine_fund uuid;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD."system" AND paideon_finance_school_exists(OLD."schoolId") THEN
+      PERFORM paideon_finance_refuse('FinanceChargeType_system', 'The Library fine charge type cannot be removed');
+    END IF;
+    RETURN OLD;
+  END IF;
+  SELECT "libraryFineFundId" INTO fine_fund FROM "FinanceSettings" WHERE "schoolId" = NEW."schoolId";
+  IF TG_OP = 'UPDATE' AND NEW."system" <> OLD."system" THEN
+    PERFORM paideon_finance_refuse('FinanceChargeType_system', 'Only Paideon makes the Library fine charge type');
+  END IF;
+  IF NEW."system" THEN
+    IF NEW."name" <> 'Library fine' OR NEW."period" <> 'ONCE' OR NEW."state" <> 'ACTIVE' OR NEW."fundId" IS DISTINCT FROM fine_fund THEN
+      PERFORM paideon_finance_refuse('FinanceChargeType_system', 'The Library fine charge type cannot be changed or retired');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF lower(btrim(NEW."name")) = 'library fine' THEN
+    PERFORM paideon_finance_refuse('FinanceChargeType_system', 'Library fine is the name of the type Paideon makes');
+  END IF;
+  IF TG_OP = 'INSERT' OR NEW."fundId" <> OLD."fundId" THEN
+    IF (SELECT "state" FROM "FinanceFund" WHERE "id" = NEW."fundId") = 'RETIRED' THEN
+      PERFORM paideon_finance_refuse('FinanceChargeType_fund_retired', 'The fund is retired');
+    END IF;
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW."period" <> OLD."period"
+     AND (EXISTS (SELECT 1 FROM "FinanceCharge" WHERE "chargeTypeId" = NEW."id")
+          OR EXISTS (SELECT 1 FROM "FinanceFeeAmount" WHERE "chargeTypeId" = NEW."id")) THEN
+    PERFORM paideon_finance_refuse('FinanceChargeType_period_used', 'How often a used charge type is charged does not change');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceChargeType_rules" BEFORE INSERT OR UPDATE OR DELETE ON "FinanceChargeType"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_charge_type();
+
+-- ───── Fee schedule (FIN-04) ─────
+ALTER TABLE "FinanceFeeAmount" ADD CONSTRAINT "FinanceFeeAmount_amount" CHECK ("amount" > 0);
+-- One amount for each level: empty values count as equal.
+CREATE UNIQUE INDEX "FinanceFeeAmount_level" ON "FinanceFeeAmount"("chargeTypeId", "yearId", "termId", "gradeId", "streamId")
+  NULLS NOT DISTINCT;
+CREATE FUNCTION paideon_finance_fee_row() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE t "FinanceChargeType"%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM "FinanceChargeType" WHERE "id" = NEW."chargeTypeId" FOR SHARE;
+  IF t."system" OR t."state" = 'RETIRED' THEN
+    PERFORM paideon_finance_refuse('FinanceFeeAmount_type', 'This charge type has no fee schedule');
+  END IF;
+  IF (t."period" = 'EACH_TERM') <> (NEW."termId" IS NOT NULL) THEN
+    PERFORM paideon_finance_refuse('FinanceFeeAmount_term', 'A term charge type, and no other, has an amount for each term');
+  END IF;
+  IF NEW."termId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Term" WHERE "id" = NEW."termId" AND "academicYearId" = NEW."yearId") THEN
+    PERFORM paideon_finance_refuse('FinanceFeeAmount_term', 'The term is not a term of that year');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceFeeAmount_rules" BEFORE INSERT OR UPDATE ON "FinanceFeeAmount" FOR EACH ROW EXECUTE FUNCTION paideon_finance_fee_row();
+
+-- The most specific amount: stream in a grade, then stream of any grade, then
+-- grade, then the whole school. NULL when there is none.
+CREATE FUNCTION paideon_finance_fee(p_school uuid, p_type uuid, p_year uuid, p_term uuid, p_grade uuid, p_stream uuid)
+RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT "amount" FROM "FinanceFeeAmount"
+   WHERE "schoolId" = p_school AND "chargeTypeId" = p_type AND "yearId" = p_year AND "termId" IS NOT DISTINCT FROM p_term
+     AND ("gradeId" IS NULL OR "gradeId" = p_grade) AND ("streamId" IS NULL OR "streamId" = p_stream)
+   ORDER BY ("streamId" IS NOT NULL)::int * 2 + ("gradeId" IS NOT NULL)::int DESC
+   LIMIT 1
+$$;
+-- The amount for one student, by the class the student has in that year, else the
+-- present class.
+CREATE FUNCTION paideon_finance_student_fee(p_student uuid, p_type uuid, p_year uuid, p_term uuid)
+RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT paideon_finance_fee(s."schoolId", p_type, p_year, p_term, c."gradeId", c."streamId")
+    FROM "Student" s
+    LEFT JOIN LATERAL (
+      SELECT k."gradeId", k."streamId" FROM "ClassMembership" m JOIN "SchoolClass" k ON k."id" = m."classId"
+       WHERE m."studentId" = s."id"
+       ORDER BY (k."academicYearId" = p_year) DESC, (m."endDate" IS NULL) DESC, m."startDate" DESC
+       LIMIT 1) c ON true
+   WHERE s."id" = p_student
+$$;
+
+-- ───── What a charge, a payment and a student stand at (FIN-13, FIN-36) ─────
+-- The separate concession lines of a charge. Together they never exceed it.
+CREATE FUNCTION paideon_finance_concession_lines(p_charge uuid)
+RETURNS TABLE ("concessionId" uuid, "amount" numeric) LANGUAGE sql STABLE AS $$
+  WITH c AS (
+    SELECT h."studentId", h."chargeTypeId", h."amount", h."createdAt", COALESCE(t."endDate", y."endDate") AS period_end
+      FROM "FinanceCharge" h
+      JOIN "AcademicYear" y ON y."id" = h."yearId"
+      LEFT JOIN "Term" t ON t."id" = h."termId"
+     WHERE h."id" = p_charge AND h."state" = 'OPEN' AND h."source" <> 'LIBRARY_FINE'
+  ), covering AS (
+    SELECT n."id", n."decidedAt", c."amount" AS whole,
+           LEAST(c."amount", CASE n."kind" WHEN 'PERCENTAGE' THEN round(c."amount" * n."value" / 100, 2) ELSE n."value" END) AS reduction
+      FROM c
+      JOIN "FinanceConcession" n ON n."studentId" = c."studentId"
+      LEFT JOIN "Term" st ON st."id" = n."startsInTermId"
+      LEFT JOIN "AcademicYear" sy ON sy."id" = n."startsInYearId"
+     WHERE n."state" IN ('APPROVED', 'ENDED')
+       AND c.period_end >= COALESCE(st."startDate", sy."startDate")
+       AND (n."endsOn" IS NULL OR paideon_finance_date(c."createdAt") <= n."endsOn")
+       AND (n."appliesToOpen" OR c."createdAt" >= n."decidedAt")
+       AND (NOT EXISTS (SELECT 1 FROM "FinanceConcessionChargeType" x WHERE x."concessionId" = n."id")
+            OR EXISTS (SELECT 1 FROM "FinanceConcessionChargeType" x
+                        WHERE x."concessionId" = n."id" AND x."chargeTypeId" = c."chargeTypeId"))
+  ), capped AS (
+    SELECT v."id", v."decidedAt",
+           LEAST(v.reduction, v.whole - COALESCE(sum(v.reduction) OVER (ORDER BY v."decidedAt", v."id"
+             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)) AS line
+      FROM covering v
+  )
+  SELECT "id", line FROM capped WHERE line > 0 ORDER BY "decidedAt", "id"
+$$;
+CREATE FUNCTION paideon_finance_to_pay(p_charge uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN h."state" = 'CANCELLED' THEN 0
+              ELSE h."amount" - COALESCE(h."waivedAmount", 0)
+                   - COALESCE((SELECT sum(l."amount") FROM paideon_finance_concession_lines(h."id") l), 0) END
+    FROM "FinanceCharge" h WHERE h."id" = p_charge
+$$;
+-- Money of valid payments that is on a charge now.
+CREATE FUNCTION paideon_finance_paid(p_charge uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(sum(a."amount"), 0) FROM "FinancePaymentAllocation" a JOIN "FinancePayment" p ON p."id" = a."paymentId"
+   WHERE a."chargeId" = p_charge AND a."releasedAt" IS NULL AND p."state" = 'VALID'
+$$;
+CREATE FUNCTION paideon_finance_unpaid(p_charge uuid) RETURNS numeric LANGUAGE sql STABLE AS
+  $$ SELECT GREATEST(paideon_finance_to_pay(p_charge) - paideon_finance_paid(p_charge), 0) $$;
+-- Of one payment: what is on charges, and what has been refunded.
+CREATE FUNCTION paideon_finance_used(p_payment uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(sum("amount"), 0) FROM "FinancePaymentAllocation" WHERE "paymentId" = p_payment AND "releasedAt" IS NULL
+$$;
+CREATE FUNCTION paideon_finance_refunded(p_payment uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(sum("amount"), 0) FROM "FinanceRefund" WHERE "paymentId" = p_payment AND "state" = 'PAID'
+$$;
+CREATE FUNCTION paideon_finance_promised(p_payment uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(sum("amount"), 0) FROM "FinanceRefund" WHERE "paymentId" = p_payment AND "state" IN ('PROPOSED', 'APPROVED')
+$$;
+-- Credit: valid payments, less what is on charges, less refunds paid.
+CREATE FUNCTION paideon_finance_credit(p_student uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE((SELECT sum(p."amount" - paideon_finance_used(p."id")) FROM "FinancePayment" p
+                    WHERE p."studentId" = p_student AND p."state" = 'VALID'), 0)
+       - COALESCE((SELECT sum("amount") FROM "FinanceRefund" WHERE "studentId" = p_student AND "state" = 'PAID'), 0)
+$$;
+-- Credit held back for refunds that are proposed or approved.
+CREATE FUNCTION paideon_finance_reserved(p_student uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE((SELECT sum("amount") FROM "FinanceRefund"
+                    WHERE "studentId" = p_student AND "paymentId" IS NULL AND "state" IN ('PROPOSED', 'APPROVED')), 0)
+       + COALESCE((SELECT sum(LEAST(paideon_finance_promised(p."id"),
+                                    GREATEST(p."amount" - paideon_finance_used(p."id") - paideon_finance_refunded(p."id"), 0)))
+                     FROM "FinancePayment" p WHERE p."studentId" = p_student AND p."state" = 'VALID'), 0)
+$$;
+-- Spent from a budget: recorded expenses dated in the academic year (FIN-31).
+CREATE FUNCTION paideon_finance_spent(p_fund uuid, p_year uuid, p_category uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(sum(e."amount"), 0) FROM "FinanceExpense" e JOIN "AcademicYear" y ON y."id" = p_year
+   WHERE e."fundId" = p_fund AND e."categoryId" = p_category AND e."state" = 'RECORDED'
+     AND e."date" BETWEEN y."startDate" AND y."endDate"
+$$;
+
+-- Everything that moves money of one student waits on the same rows. Library
+-- fines come first, as the library desk locks the fine before anything else.
+CREATE FUNCTION paideon_finance_lock(p_student uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM "LibraryFine" f
+    WHERE f."id" IN (SELECT "libraryFineId" FROM "FinanceCharge" WHERE "studentId" = p_student AND "libraryFineId" IS NOT NULL)
+    ORDER BY f."id" FOR NO KEY UPDATE;
+  PERFORM 1 FROM "Student" WHERE "id" = p_student FOR NO KEY UPDATE;
+END $$;
+
+-- ───── Closed months (FIN-33) ─────
+CREATE FUNCTION paideon_finance_month_key(p_school uuid, p_month date) RETURNS bigint LANGUAGE sql IMMUTABLE AS
+  $$ SELECT hashtextextended('paideon_finance_month:' || p_school::text || ':' || (EXTRACT(YEAR FROM p_month) * 100 + EXTRACT(MONTH FROM p_month))::text, 0) $$;
+-- Refuses a date in a closed month, and keeps the month from closing until the
+-- transaction ends.
+CREATE FUNCTION paideon_finance_check_month(p_school uuid, p_date date, p_constraint text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE first date := date_trunc('month', p_date)::date;
+BEGIN
+  PERFORM pg_advisory_xact_lock_shared(paideon_finance_month_key(p_school, first));
+  IF EXISTS (SELECT 1 FROM "FinanceMonthClosing" WHERE "schoolId" = p_school AND "month" = first AND "state" = 'CLOSED') THEN
+    PERFORM paideon_finance_refuse(p_constraint, 'The date is in a closed month');
+  END IF;
+END $$;
+
+-- ───── Taking money off charges, and applying credit ─────
+-- Takes p_take off one allocation: the row is marked released and what stays on
+-- the charge is written as a new row.
+CREATE FUNCTION paideon_finance_release(p_allocation uuid, p_take numeric, p_by uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE a "FinancePaymentAllocation"%ROWTYPE;
+BEGIN
+  SELECT * INTO a FROM "FinancePaymentAllocation" WHERE "id" = p_allocation;
+  PERFORM set_config('paideon.finance_release', 'on', true);
+  UPDATE "FinancePaymentAllocation" SET "releasedAt" = clock_timestamp(), "updatedAt" = now(), "updatedById" = p_by
+   WHERE "id" = p_allocation;
+  PERFORM set_config('paideon.finance_release', 'off', true);
+  IF a."amount" > p_take THEN
+    INSERT INTO "FinancePaymentAllocation" ("id", "schoolId", "paymentId", "chargeId", "amount", "createdById", "updatedById")
+      VALUES (gen_random_uuid(), a."schoolId", a."paymentId", a."chargeId", a."amount" - p_take, p_by, p_by);
+  END IF;
+END $$;
+
+-- After a charge, concession, payment or refund changes: nothing stays on a
+-- charge beyond what is to be paid, and no money is used twice.
+CREATE FUNCTION paideon_finance_settle(p_student uuid, p_by uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE r record; a record; over numeric;
+BEGIN
+  -- 1. A charge holding more than is to be paid (cancelled: anything).
+  FOR r IN SELECT h."id", paideon_finance_paid(h."id") - paideon_finance_to_pay(h."id") AS surplus
+             FROM "FinanceCharge" h
+            WHERE h."studentId" = p_student AND paideon_finance_paid(h."id") > paideon_finance_to_pay(h."id") LOOP
+    over := r.surplus;
+    FOR a IN SELECT x."id", x."amount" FROM "FinancePaymentAllocation" x JOIN "FinancePayment" p ON p."id" = x."paymentId"
+              WHERE x."chargeId" = r."id" AND x."releasedAt" IS NULL AND p."state" = 'VALID'
+              ORDER BY p."date" DESC, x."createdAt" DESC, x."id" DESC LOOP
+      EXIT WHEN over <= 0;
+      PERFORM paideon_finance_release(a."id", LEAST(a."amount", over), p_by);
+      over := over - LEAST(a."amount", over);
+    END LOOP;
+  END LOOP;
+  -- 2. A payment holding on charges money that has been refunded from it.
+  FOR r IN SELECT p."id", paideon_finance_used(p."id") + paideon_finance_refunded(p."id") - p."amount" AS surplus
+             FROM "FinancePayment" p
+            WHERE p."studentId" = p_student AND p."state" = 'VALID'
+              AND paideon_finance_used(p."id") + paideon_finance_refunded(p."id") > p."amount" LOOP
+    over := r.surplus;
+    FOR a IN SELECT x."id", x."amount" FROM "FinancePaymentAllocation" x JOIN "FinanceCharge" h ON h."id" = x."chargeId"
+              WHERE x."paymentId" = r."id" AND x."releasedAt" IS NULL
+              ORDER BY h."dueDate" DESC, x."createdAt" DESC, x."id" DESC LOOP
+      EXIT WHEN over <= 0;
+      PERFORM paideon_finance_release(a."id", LEAST(a."amount", over), p_by);
+      over := over - LEAST(a."amount", over);
+    END LOOP;
+  END LOOP;
+  -- 3. Credit below nothing: a refund of credit whose payment was then cancelled.
+  over := -paideon_finance_credit(p_student);
+  IF over > 0 THEN
+    FOR a IN SELECT x."id", x."amount" FROM "FinancePaymentAllocation" x
+               JOIN "FinanceCharge" h ON h."id" = x."chargeId"
+               JOIN "FinancePayment" p ON p."id" = x."paymentId"
+              WHERE p."studentId" = p_student AND p."state" = 'VALID' AND x."releasedAt" IS NULL
+              ORDER BY h."dueDate" DESC, x."createdAt" DESC, x."id" DESC LOOP
+      EXIT WHEN over <= 0;
+      PERFORM paideon_finance_release(a."id", LEAST(a."amount", over), p_by);
+      over := over - LEAST(a."amount", over);
+    END LOOP;
+  END IF;
+END $$;
+
+-- FIN-17: credit goes to a newly issued charge, the oldest payment first.
+CREATE FUNCTION paideon_finance_apply_credit(p_charge uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE h "FinanceCharge"%ROWTYPE; p record; free numeric; take numeric;
+BEGIN
+  SELECT * INTO h FROM "FinanceCharge" WHERE "id" = p_charge;
+  free := paideon_finance_credit(h."studentId") - paideon_finance_reserved(h."studentId");
+  FOR p IN SELECT y."id", y."amount" - paideon_finance_used(y."id") - paideon_finance_refunded(y."id")
+                  - paideon_finance_promised(y."id") AS rest
+             FROM "FinancePayment" y WHERE y."studentId" = h."studentId" AND y."state" = 'VALID'
+            ORDER BY y."date", y."createdAt", y."id" LOOP
+    take := LEAST(p.rest, free, paideon_finance_unpaid(p_charge));
+    IF take > 0 THEN
+      INSERT INTO "FinancePaymentAllocation" ("id", "schoolId", "paymentId", "chargeId", "amount", "createdById", "updatedById")
+        VALUES (gen_random_uuid(), h."schoolId", p."id", p_charge, take, h."createdById", h."createdById");
+      free := free - take;
+    END IF;
+  END LOOP;
+END $$;
+
+-- FIN-16: a new payment goes to the chosen charges, or to all open ones, the
+-- oldest due date first. The rest stays as credit.
+CREATE FUNCTION paideon_finance_apply(p_payment uuid, p_charges uuid[] DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE p "FinancePayment"%ROWTYPE; h record; rest numeric; take numeric;
+BEGIN
+  SELECT * INTO p FROM "FinancePayment" WHERE "id" = p_payment;
+  PERFORM paideon_finance_lock(p."studentId");
+  IF p_charges IS NOT NULL AND EXISTS (
+    SELECT 1 FROM unnest(p_charges) c("id") WHERE NOT EXISTS (
+      SELECT 1 FROM "FinanceCharge" x WHERE x."id" = c."id" AND x."studentId" = p."studentId" AND x."state" = 'OPEN')) THEN
+    PERFORM paideon_finance_refuse('FinancePayment_charge', 'A chosen charge is not an open charge of the student');
+  END IF;
+  rest := p."amount" - paideon_finance_used(p_payment) - paideon_finance_refunded(p_payment);
+  FOR h IN SELECT x."id" FROM "FinanceCharge" x
+            WHERE x."studentId" = p."studentId" AND x."state" = 'OPEN' AND (p_charges IS NULL OR x."id" = ANY (p_charges))
+            ORDER BY x."dueDate", x."createdAt", x."id" LOOP
+    take := LEAST(rest, paideon_finance_unpaid(h."id"));
+    IF take > 0 THEN
+      INSERT INTO "FinancePaymentAllocation" ("id", "schoolId", "paymentId", "chargeId", "amount", "atReceipt", "createdById", "updatedById")
+        VALUES (gen_random_uuid(), p."schoolId", p_payment, h."id", take, true, p."recordedById", p."recordedById");
+      rest := rest - take;
+    END IF;
+  END LOOP;
+END $$;
+
+-- ───── Charges (FIN-05 to FIN-10, FIN-22) ─────
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_amount" CHECK ("amount" > 0);
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_source_fields" CHECK (
+  ("source" = 'LIBRARY_FINE') = ("libraryFineId" IS NOT NULL)
+  AND ("source" = 'LIBRARY_FINE' OR ("yearId" IS NOT NULL AND "issuedById" IS NOT NULL))
+  AND ("source" <> 'INDIVIDUAL' OR ("note" IS NOT NULL AND btrim("note") <> '')));
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_term" CHECK (("period" = 'EACH_TERM') = ("termId" IS NOT NULL));
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_cancel" CHECK (
+  ("state" = 'CANCELLED') = ("cancelReason" IS NOT NULL) AND ("state" = 'CANCELLED') = ("cancelledById" IS NOT NULL)
+  AND ("state" = 'CANCELLED') = ("cancelledAt" IS NOT NULL) AND ("cancelReason" IS NULL OR btrim("cancelReason") <> ''));
+ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_waived" CHECK (
+  "waivedAmount" IS NULL OR ("source" = 'LIBRARY_FINE' AND "waivedAmount" > 0 AND "waivedAmount" < "amount"));
+-- FIN-07. A cancelled charge may be issued again; each library fine is its own.
+CREATE UNIQUE INDEX "FinanceCharge_once" ON "FinanceCharge"("studentId", "chargeTypeId")
+  WHERE "state" = 'OPEN' AND "period" = 'ONCE' AND "source" <> 'LIBRARY_FINE';
+CREATE UNIQUE INDEX "FinanceCharge_each_year" ON "FinanceCharge"("studentId", "chargeTypeId", "yearId")
+  WHERE "state" = 'OPEN' AND "period" = 'EACH_YEAR';
+CREATE UNIQUE INDEX "FinanceCharge_each_term" ON "FinanceCharge"("studentId", "chargeTypeId", "yearId", "termId")
+  WHERE "state" = 'OPEN' AND "period" = 'EACH_TERM';
+
+CREATE FUNCTION paideon_finance_charge() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE t "FinanceChargeType"%ROWTYPE; f "LibraryFine"%ROWTYPE; fee numeric;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_lock(NEW."studentId");
+    SELECT * INTO t FROM "FinanceChargeType" WHERE "id" = NEW."chargeTypeId" FOR SHARE;
+    NEW."period" := t."period";
+    NEW."fundId" := t."fundId";
+    IF NEW."state" <> 'OPEN' OR NEW."waivedAmount" IS NOT NULL THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_fixed', 'A new charge is open');
+    END IF;
+    IF (NEW."source" = 'LIBRARY_FINE') <> t."system" THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_library_type', 'Library fine is the type of library fines and of nothing else');
+    END IF;
+    IF NEW."source" = 'LIBRARY_FINE' THEN
+      SELECT * INTO f FROM "LibraryFine" WHERE "id" = NEW."libraryFineId";
+      IF NEW."issuedById" IS NOT NULL OR NEW."amount" <> f."amount" OR NOT EXISTS (
+           SELECT 1 FROM "LibraryLoan" l JOIN "Student" s ON s."personId" = l."borrowerId"
+            WHERE l."id" = f."loanId" AND s."id" = NEW."studentId") THEN
+        PERFORM paideon_finance_refuse('FinanceCharge_fine', 'The charge is not the one of that library fine');
+      END IF;
+      RETURN NEW;
+    END IF;
+    IF (SELECT "state" FROM "Student" WHERE "id" = NEW."studentId") IS DISTINCT FROM 'ACTIVE' THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_student', 'Only an Active student is charged');
+    END IF;
+    IF t."state" = 'RETIRED' OR (SELECT "state" FROM "FinanceFund" WHERE "id" = t."fundId") = 'RETIRED' THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_retired', 'The charge type or its fund is retired');
+    END IF;
+    IF (t."period" = 'EACH_TERM') <> (NEW."termId" IS NOT NULL) THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_term', 'A term charge, and no other, is for a term');
+    END IF;
+    IF NEW."termId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Term" WHERE "id" = NEW."termId" AND "academicYearId" = NEW."yearId") THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_term', 'The term is not a term of that year');
+    END IF;
+    IF NEW."source" = 'ISSUED' THEN
+      fee := paideon_finance_student_fee(NEW."studentId", NEW."chargeTypeId", NEW."yearId", NEW."termId");
+      IF fee IS NULL OR fee <> NEW."amount" THEN
+        PERFORM paideon_finance_refuse('FinanceCharge_schedule', 'The amount is not the one of the fee schedule');
+      END IF;
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- Only the state, or the waived part of a library fine, changes.
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['state', 'cancelReason', 'cancelledById', 'cancelledAt', 'waivedAmount']) THEN
+    PERFORM paideon_finance_refuse('FinanceCharge_fixed', 'A charge is never edited');
+  END IF;
+  IF OLD."state" = 'CANCELLED' AND NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY[]::text[]) THEN
+    PERFORM paideon_finance_refuse('FinanceCharge_state', 'The charge is cancelled');
+  END IF;
+  IF OLD."state" = 'OPEN' AND NEW."state" = 'CANCELLED' THEN
+    PERFORM paideon_finance_lock(NEW."studentId");
+    NEW."cancelledAt" := COALESCE(NEW."cancelledAt", now());
+    IF NEW."source" = 'LIBRARY_FINE' THEN
+      IF NOT EXISTS (SELECT 1 FROM "LibraryFine" WHERE "id" = NEW."libraryFineId" AND "cancelledAmount" = "amount") THEN
+        PERFORM paideon_finance_refuse('FinanceCharge_library_fine', 'A library fine is cancelled in the Library');
+      END IF;
+    ELSIF NEW."cancelledById" IS NOT DISTINCT FROM NEW."issuedById" THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_own', 'The person who issued a charge does not cancel it');
+    END IF;
+  END IF;
+  IF NEW."waivedAmount" IS DISTINCT FROM OLD."waivedAmount" THEN
+    IF OLD."waivedAmount" IS NOT NULL OR NOT EXISTS (
+         SELECT 1 FROM "LibraryFine" WHERE "id" = NEW."libraryFineId" AND "cancelledAmount" = NEW."waivedAmount") THEN
+      PERFORM paideon_finance_refuse('FinanceCharge_library_fine', 'A library fine is cancelled in the Library');
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceCharge_rules" BEFORE INSERT OR UPDATE ON "FinanceCharge" FOR EACH ROW EXECUTE FUNCTION paideon_finance_charge();
+
+CREATE FUNCTION paideon_finance_charge_after() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_apply_credit(NEW."id");
+  ELSIF NEW."state" <> OLD."state" OR NEW."waivedAmount" IS DISTINCT FROM OLD."waivedAmount" THEN
+    PERFORM paideon_finance_settle(NEW."studentId", NEW."updatedById");
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinanceCharge_money" AFTER INSERT OR UPDATE ON "FinanceCharge" FOR EACH ROW EXECUTE FUNCTION paideon_finance_charge_after();
+
+-- ───── Concessions (FIN-11 to FIN-14, FIN-35) ─────
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_values" CHECK (
+  btrim("reason") <> '' AND num_nonnulls("startsInTermId", "startsInYearId") = 1);
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_decided" CHECK (
+  ("state" = 'PROPOSED') = ("decidedById" IS NULL) AND ("state" = 'PROPOSED') = ("decidedAt" IS NULL)
+  AND ("state" = 'DECLINED') = ("declineReason" IS NOT NULL) AND ("declineReason" IS NULL OR btrim("declineReason") <> '')
+  AND ("state" = 'ENDED') = ("endedById" IS NOT NULL) AND ("state" = 'ENDED') = ("endedAt" IS NOT NULL)
+  AND ("state" = 'ENDED') = ("endReason" IS NOT NULL) AND ("endReason" IS NULL OR btrim("endReason") <> '')
+  AND ("state" <> 'ENDED' OR "endsOn" IS NOT NULL));
+ALTER TABLE "FinanceConcession" ADD CONSTRAINT "FinanceConcession_own" CHECK ("decidedById" IS DISTINCT FROM "proposedById");
+
+CREATE FUNCTION paideon_finance_concession() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE t "FinanceConcessionType"%ROWTYPE; starts date; moved text[];
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT * INTO t FROM "FinanceConcessionType" WHERE "id" = NEW."typeId" FOR SHARE;
+    IF t."state" = 'RETIRED' THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_type', 'The concession type is retired');
+    END IF;
+    NEW."kind" := t."kind";
+    NEW."value" := t."value";
+    IF NEW."state" <> 'PROPOSED' THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_state', 'A concession is proposed first');
+    END IF;
+    IF (SELECT "state" FROM "Student" WHERE "id" = NEW."studentId") IS DISTINCT FROM 'ACTIVE' THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_student', 'The student is not Active');
+    END IF;
+    SELECT COALESCE((SELECT "startDate" FROM "Term" WHERE "id" = NEW."startsInTermId"),
+                    (SELECT "startDate" FROM "AcademicYear" WHERE "id" = NEW."startsInYearId")) INTO starts;
+    IF NEW."endsOn" < starts THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_dates', 'The end is before the start');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD."state" = 'PROPOSED' AND NEW."state" IN ('APPROVED', 'DECLINED') THEN
+    moved := ARRAY['state', 'decidedById', 'decidedAt', 'declineReason'];
+    NEW."decidedAt" := COALESCE(NEW."decidedAt", now());
+    IF NEW."decidedById" IS NOT DISTINCT FROM NEW."proposedById" THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_own', 'Nobody approves what they proposed');
+    END IF;
+    PERFORM paideon_finance_lock(NEW."studentId");
+  ELSIF OLD."state" = 'APPROVED' AND NEW."state" = 'ENDED' THEN
+    moved := ARRAY['state', 'endsOn', 'endedById', 'endedAt', 'endReason'];
+    NEW."endedAt" := COALESCE(NEW."endedAt", now());
+    IF NEW."endsOn" IS NULL OR NEW."endsOn" < paideon_finance_today() OR NEW."endsOn" > OLD."endsOn" THEN
+      PERFORM paideon_finance_refuse('FinanceConcession_dates', 'It ends today or later, and no later than was approved');
+    END IF;
+  ELSIF NEW."state" = OLD."state" THEN
+    moved := ARRAY[]::text[];
+  ELSE
+    PERFORM paideon_finance_refuse('FinanceConcession_state', 'The concession is not in a state that allows this');
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), moved) THEN
+    PERFORM paideon_finance_refuse('FinanceConcession_fixed', 'A concession does not change after it is proposed');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceConcession_rules" BEFORE INSERT OR UPDATE ON "FinanceConcession" FOR EACH ROW EXECUTE FUNCTION paideon_finance_concession();
+CREATE FUNCTION paideon_finance_concession_after() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."state" = 'PROPOSED' AND NEW."state" = 'APPROVED' THEN
+    PERFORM paideon_finance_settle(NEW."studentId", NEW."decidedById");
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinanceConcession_money" AFTER UPDATE ON "FinanceConcession" FOR EACH ROW EXECUTE FUNCTION paideon_finance_concession_after();
+
+CREATE FUNCTION paideon_finance_concession_charge_type() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    PERFORM paideon_finance_refuse('FinanceConcessionChargeType_fixed', 'The charge types of a concession do not change');
+  END IF;
+  IF (SELECT "state" FROM "FinanceConcession" WHERE "id" = NEW."concessionId" FOR SHARE) <> 'PROPOSED' THEN
+    PERFORM paideon_finance_refuse('FinanceConcessionChargeType_fixed', 'The concession has been decided');
+  END IF;
+  IF (SELECT "system" FROM "FinanceChargeType" WHERE "id" = NEW."chargeTypeId") THEN
+    PERFORM paideon_finance_refuse('FinanceConcessionChargeType_library', 'A library fine has no concession');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceConcessionChargeType_rules" BEFORE INSERT OR UPDATE ON "FinanceConcessionChargeType"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_concession_charge_type();
+
+-- ───── Receipt and expense numbers (FIN-18, FIN-28) ─────
+CREATE FUNCTION paideon_finance_counter() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."last" <> 0 THEN
+      PERFORM paideon_finance_refuse('FinanceCounter_fixed', 'A counter starts at nothing');
+    END IF;
+  -- Moved only by the trigger that numbers a record, so no number is skipped.
+  ELSIF pg_trigger_depth() < 2 OR NEW."last" <> OLD."last" + 1 OR NEW."kind" <> OLD."kind" OR NEW."schoolId" <> OLD."schoolId" THEN
+    PERFORM paideon_finance_refuse('FinanceCounter_fixed', 'Numbers run without gaps');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceCounter_rules" BEFORE INSERT OR UPDATE ON "FinanceCounter" FOR EACH ROW EXECUTE FUNCTION paideon_finance_counter();
+
+CREATE FUNCTION paideon_finance_next(p_school uuid, p_kind "FinanceCounterKind") RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE n integer;
+BEGIN
+  PERFORM paideon_finance_setup(p_school);
+  UPDATE "FinanceCounter" SET "last" = "last" + 1, "updatedAt" = now()
+   WHERE "schoolId" = p_school AND "kind" = p_kind RETURNING "last" INTO n;
+  RETURN n;
+END $$;
+
+CREATE FUNCTION paideon_finance_receipt() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE n integer; s "FinanceSettings"%ROWTYPE;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    n := paideon_finance_next(NEW."schoolId", 'RECEIPT');
+    SELECT * INTO s FROM "FinanceSettings" WHERE "schoolId" = NEW."schoolId";
+    NEW."number" := n;
+    NEW."text" := COALESCE(s."receiptPrefix", '') || lpad(n::text, GREATEST(s."receiptMinDigits", length(n::text)), '0');
+    NEW."state" := 'VALID';
+    RETURN NEW;
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['state'])
+     OR (OLD."state" = 'CANCELLED' AND NEW."state" <> 'CANCELLED') THEN
+    PERFORM paideon_finance_refuse('FinanceReceipt_fixed', 'A receipt is never edited');
+  END IF;
+  IF NEW."state" = 'CANCELLED' AND OLD."state" = 'VALID'
+     AND NOT EXISTS (SELECT 1 FROM "FinancePayment" WHERE "receiptId" = NEW."id" AND "state" = 'CANCELLED')
+     AND NOT EXISTS (SELECT 1 FROM "FinanceOtherIncome" WHERE "receiptId" = NEW."id" AND "state" = 'CANCELLED') THEN
+    PERFORM paideon_finance_refuse('FinanceReceipt_fixed', 'A receipt is cancelled with its payment or income');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceReceipt_rules" BEFORE INSERT OR UPDATE ON "FinanceReceipt" FOR EACH ROW EXECUTE FUNCTION paideon_finance_receipt();
+ALTER TABLE "FinanceReceipt" ADD CONSTRAINT "FinanceReceipt_number" CHECK ("number" > 0);
+-- No number is used up by a receipt that stands for nothing.
+CREATE FUNCTION paideon_finance_receipt_used() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF paideon_finance_school_exists(NEW."schoolId")
+     AND (SELECT count(*) FROM "FinancePayment" WHERE "receiptId" = NEW."id" AND NEW."kind" = 'PAYMENT')
+       + (SELECT count(*) FROM "FinanceOtherIncome" WHERE "receiptId" = NEW."id" AND NEW."kind" = 'OTHER_INCOME') <> 1 THEN
+    PERFORM paideon_finance_refuse('FinanceReceipt_used', 'A receipt is for one payment or one item of other income');
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER "FinanceReceipt_used" AFTER INSERT ON "FinanceReceipt" DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_receipt_used();
+
+-- ───── Payments and other income (FIN-15, FIN-19, FIN-20, FIN-33, FIN-35) ─────
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_values" CHECK ("amount" > 0 AND btrim("payerName") <> '');
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_bank_slip" CHECK (
+  ("method" = 'BANK_DEPOSIT') = ("bankSlip" IS NOT NULL) AND ("bankSlip" IS NULL OR btrim("bankSlip") <> ''));
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_cancel" CHECK (
+  ("state" = 'CANCELLED') = ("cancelReason" IS NOT NULL) AND ("state" = 'CANCELLED') = ("cancelledById" IS NOT NULL)
+  AND ("state" = 'CANCELLED') = ("cancelledAt" IS NOT NULL) AND ("cancelReason" IS NULL OR btrim("cancelReason") <> ''));
+ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_own" CHECK ("cancelledById" IS DISTINCT FROM "recordedById");
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_values" CHECK ("amount" > 0 AND btrim("payerName") <> '');
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_cancel" CHECK (
+  ("state" = 'CANCELLED') = ("cancelReason" IS NOT NULL) AND ("state" = 'CANCELLED') = ("cancelledById" IS NOT NULL)
+  AND ("state" = 'CANCELLED') = ("cancelledAt" IS NOT NULL) AND ("cancelReason" IS NULL OR btrim("cancelReason") <> ''));
+ALTER TABLE "FinanceOtherIncome" ADD CONSTRAINT "FinanceOtherIncome_own" CHECK ("cancelledById" IS DISTINCT FROM "recordedById");
+
+CREATE FUNCTION paideon_finance_payment() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE others numeric; returned numeric;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinancePayment_month_closed');
+    PERFORM paideon_finance_lock(NEW."studentId");
+    IF NEW."date" > paideon_finance_today() THEN
+      PERFORM paideon_finance_refuse('FinancePayment_date', 'A date cannot be in the future');
+    END IF;
+    IF NEW."state" <> 'VALID' THEN
+      PERFORM paideon_finance_refuse('FinancePayment_state', 'A new payment is valid');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM "FinanceReceipt" WHERE "id" = NEW."receiptId" AND "kind" = 'PAYMENT' AND "state" = 'VALID') THEN
+      PERFORM paideon_finance_refuse('FinancePayment_receipt', 'A payment has a receipt for a payment');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['state', 'cancelReason', 'cancelledById', 'cancelledAt']) THEN
+    PERFORM paideon_finance_refuse('FinancePayment_fixed', 'A payment is never edited');
+  END IF;
+  IF OLD."state" = 'CANCELLED' AND NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY[]::text[]) THEN
+    PERFORM paideon_finance_refuse('FinancePayment_state', 'The payment is cancelled');
+  END IF;
+  IF OLD."state" = 'VALID' AND NEW."state" = 'CANCELLED' THEN
+    NEW."cancelledAt" := COALESCE(NEW."cancelledAt", now());
+    -- The cancellation is dated today: both months must be open.
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinancePayment_month_closed');
+    PERFORM paideon_finance_check_month(NEW."schoolId", paideon_finance_date(NEW."cancelledAt"), 'FinancePayment_month_closed');
+    PERFORM paideon_finance_lock(NEW."studentId");
+    SELECT COALESCE(sum("amount"), 0) INTO others FROM "FinancePayment"
+     WHERE "studentId" = NEW."studentId" AND "state" = 'VALID' AND "id" <> NEW."id";
+    SELECT COALESCE(sum("amount"), 0) INTO returned FROM "FinanceRefund"
+     WHERE "studentId" = NEW."studentId" AND "state" = 'PAID';
+    IF returned > others THEN
+      PERFORM paideon_finance_refuse('FinancePayment_refunded', 'Money of this payment has been refunded');
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinancePayment_rules" BEFORE INSERT OR UPDATE ON "FinancePayment" FOR EACH ROW EXECUTE FUNCTION paideon_finance_payment();
+CREATE FUNCTION paideon_finance_payment_cancelled() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."state" = 'VALID' AND NEW."state" = 'CANCELLED' THEN
+    UPDATE "FinanceReceipt" SET "state" = 'CANCELLED', "updatedAt" = now(), "updatedById" = NEW."cancelledById"
+     WHERE "id" = NEW."receiptId";
+    UPDATE "LibraryFinePayment" SET "cancelledAt" = NEW."cancelledAt", "updatedAt" = now(), "updatedById" = NEW."cancelledById"
+     WHERE "cancelledAt" IS NULL AND "id" IN (SELECT "libraryFinePaymentId" FROM "FinancePaymentAllocation" WHERE "paymentId" = NEW."id");
+    PERFORM paideon_finance_settle(NEW."studentId", NEW."cancelledById");
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinancePayment_money" AFTER UPDATE ON "FinancePayment" FOR EACH ROW EXECUTE FUNCTION paideon_finance_payment_cancelled();
+
+CREATE FUNCTION paideon_finance_other_income() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinanceOtherIncome_month_closed');
+    IF NEW."date" > paideon_finance_today() THEN
+      PERFORM paideon_finance_refuse('FinanceOtherIncome_date', 'A date cannot be in the future');
+    END IF;
+    IF NEW."state" <> 'VALID' THEN
+      PERFORM paideon_finance_refuse('FinanceOtherIncome_state', 'A new item is valid');
+    END IF;
+    IF (SELECT "state" FROM "FinanceFund" WHERE "id" = NEW."fundId") = 'RETIRED'
+       OR (SELECT "state" FROM "FinanceIncomeCategory" WHERE "id" = NEW."categoryId") = 'RETIRED' THEN
+      PERFORM paideon_finance_refuse('FinanceOtherIncome_retired', 'The fund or the category is retired');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM "FinanceReceipt" WHERE "id" = NEW."receiptId" AND "kind" = 'OTHER_INCOME' AND "state" = 'VALID') THEN
+      PERFORM paideon_finance_refuse('FinanceOtherIncome_receipt', 'Other income has a receipt for other income');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['state', 'cancelReason', 'cancelledById', 'cancelledAt']) THEN
+    PERFORM paideon_finance_refuse('FinanceOtherIncome_fixed', 'Other income is never edited');
+  END IF;
+  IF OLD."state" = 'CANCELLED' AND NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY[]::text[]) THEN
+    PERFORM paideon_finance_refuse('FinanceOtherIncome_state', 'It is cancelled');
+  END IF;
+  IF OLD."state" = 'VALID' AND NEW."state" = 'CANCELLED' THEN
+    NEW."cancelledAt" := COALESCE(NEW."cancelledAt", now());
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinanceOtherIncome_month_closed');
+    PERFORM paideon_finance_check_month(NEW."schoolId", paideon_finance_date(NEW."cancelledAt"), 'FinanceOtherIncome_month_closed');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceOtherIncome_rules" BEFORE INSERT OR UPDATE ON "FinanceOtherIncome" FOR EACH ROW EXECUTE FUNCTION paideon_finance_other_income();
+CREATE FUNCTION paideon_finance_income_cancelled() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."state" = 'VALID' AND NEW."state" = 'CANCELLED' THEN
+    UPDATE "FinanceReceipt" SET "state" = 'CANCELLED', "updatedAt" = now(), "updatedById" = NEW."cancelledById"
+     WHERE "id" = NEW."receiptId";
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinanceOtherIncome_receipt" AFTER UPDATE ON "FinanceOtherIncome" FOR EACH ROW EXECUTE FUNCTION paideon_finance_income_cancelled();
+
+-- ───── What payments paid (FIN-16, FIN-17) ─────
+ALTER TABLE "FinancePaymentAllocation" ADD CONSTRAINT "FinancePaymentAllocation_amount" CHECK ("amount" > 0);
+CREATE FUNCTION paideon_finance_allocation() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE p "FinancePayment"%ROWTYPE; h "FinanceCharge"%ROWTYPE; mirror uuid;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF current_setting('paideon.finance_release', true) IS DISTINCT FROM 'on' OR OLD."releasedAt" IS NOT NULL
+       OR NEW."releasedAt" IS NULL OR NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['releasedAt']) THEN
+      PERFORM paideon_finance_refuse('FinancePaymentAllocation_fixed', 'What a payment paid is not edited');
+    END IF;
+    RETURN NEW;
+  END IF;
+  SELECT * INTO p FROM "FinancePayment" WHERE "id" = NEW."paymentId";
+  PERFORM paideon_finance_lock(p."studentId");
+  SELECT * INTO p FROM "FinancePayment" WHERE "id" = NEW."paymentId";
+  SELECT * INTO h FROM "FinanceCharge" WHERE "id" = NEW."chargeId";
+  IF NEW."releasedAt" IS NOT NULL OR p."state" <> 'VALID' OR h."state" <> 'OPEN' OR p."studentId" <> h."studentId" THEN
+    PERFORM paideon_finance_refuse('FinancePaymentAllocation_charge', 'Money goes from a valid payment to an open charge of the same student');
+  END IF;
+  IF NEW."amount" > paideon_finance_unpaid(NEW."chargeId") THEN
+    PERFORM paideon_finance_refuse('FinancePaymentAllocation_too_much', 'More than is unpaid on the charge');
+  END IF;
+  IF NEW."amount" > p."amount" - paideon_finance_used(p."id") - paideon_finance_refunded(p."id")
+     OR NEW."amount" > paideon_finance_credit(p."studentId") THEN
+    PERFORM paideon_finance_refuse('FinancePaymentAllocation_payment', 'More than is left of the payment');
+  END IF;
+  IF h."libraryFineId" IS NULL THEN
+    IF NEW."libraryFinePaymentId" IS NOT NULL THEN
+      PERFORM paideon_finance_refuse('FinancePaymentAllocation_library', 'The charge is not a library fine');
+    END IF;
+  ELSIF NEW."libraryFinePaymentId" IS NULL THEN
+    -- The library shows the same money.
+    mirror := gen_random_uuid();
+    INSERT INTO "LibraryFinePayment" ("id", "schoolId", "fineId", "amount", "paidAt", "recordedById", "fromFinance", "createdById", "updatedById")
+      VALUES (mirror, NEW."schoolId", h."libraryFineId", NEW."amount",
+              CASE WHEN NEW."atReceipt" AND p."date" < paideon_finance_today()
+                   THEN (p."date" + time '12:00') AT TIME ZONE 'Asia/Colombo' ELSE now() END,
+              p."recordedById", true, NEW."createdById", NEW."createdById");
+    NEW."libraryFinePaymentId" := mirror;
+  ELSIF NOT EXISTS (SELECT 1 FROM "LibraryFinePayment" WHERE "id" = NEW."libraryFinePaymentId" AND "fineId" = h."libraryFineId"
+                     AND "amount" = NEW."amount" AND "cancelledAt" IS NULL) THEN
+    PERFORM paideon_finance_refuse('FinancePaymentAllocation_library', 'The library payment is not this money');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinancePaymentAllocation_rules" BEFORE INSERT OR UPDATE ON "FinancePaymentAllocation"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_allocation();
+CREATE FUNCTION paideon_finance_allocation_released() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."libraryFinePaymentId" IS NOT NULL AND OLD."releasedAt" IS NULL AND NEW."releasedAt" IS NOT NULL THEN
+    UPDATE "LibraryFinePayment" SET "cancelledAt" = now(), "updatedAt" = now(), "updatedById" = NEW."updatedById"
+     WHERE "id" = NEW."libraryFinePaymentId" AND "cancelledAt" IS NULL;
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinancePaymentAllocation_library" AFTER UPDATE ON "FinancePaymentAllocation"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_allocation_released();
+
+-- ───── Library fines (FIN-22) ─────
+-- A fine of a student becomes a charge. A staff member has no Finance account.
+CREATE FUNCTION paideon_finance_fine_made() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE student uuid; kind uuid; fund uuid; year uuid; day date := paideon_finance_today();
+BEGIN
+  SELECT s."id" INTO student FROM "LibraryLoan" l JOIN "Student" s ON s."personId" = l."borrowerId" WHERE l."id" = NEW."loanId";
+  IF student IS NULL THEN RETURN NULL; END IF;
+  PERFORM paideon_finance_setup(NEW."schoolId");
+  SELECT "id", "fundId" INTO kind, fund FROM "FinanceChargeType" WHERE "schoolId" = NEW."schoolId" AND "system";
+  -- The year that has begun most recently, else the first to come.
+  SELECT "id" INTO year FROM "AcademicYear" WHERE "schoolId" = NEW."schoolId"
+    ORDER BY ("startDate" <= day) DESC, CASE WHEN "startDate" <= day THEN day - "startDate" ELSE "startDate" - day END LIMIT 1;
+  INSERT INTO "FinanceCharge" ("id", "schoolId", "studentId", "chargeTypeId", "fundId", "yearId", "period", "amount",
+                               "dueDate", "source", "libraryFineId", "createdById", "updatedById")
+    VALUES (gen_random_uuid(), NEW."schoolId", student, kind, fund, year, 'ONCE', NEW."amount",
+            day, 'LIBRARY_FINE', NEW."id", NEW."createdById", NEW."createdById");
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "LibraryFine_finance_charge" AFTER INSERT ON "LibraryFine" FOR EACH ROW EXECUTE FUNCTION paideon_finance_fine_made();
+
+-- Cancelling what is owed cancels the charge; after a part payment it lowers it.
+CREATE FUNCTION paideon_finance_fine_cancelled() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."cancelledAmount" IS NULL AND NEW."cancelledAmount" IS NOT NULL THEN
+    UPDATE "FinanceCharge" SET
+        "state" = CASE WHEN NEW."cancelledAmount" = "amount" THEN 'CANCELLED'::"FinanceChargeState" ELSE "state" END,
+        "cancelReason" = CASE WHEN NEW."cancelledAmount" = "amount" THEN NEW."cancelReason" END,
+        "cancelledById" = CASE WHEN NEW."cancelledAmount" = "amount" THEN NEW."cancelledById" END,
+        "cancelledAt" = CASE WHEN NEW."cancelledAmount" = "amount" THEN NEW."cancelledAt" END,
+        "waivedAmount" = CASE WHEN NEW."cancelledAmount" < "amount" THEN NEW."cancelledAmount" END,
+        "updatedAt" = now(), "updatedById" = NEW."cancelledById"
+      WHERE "libraryFineId" = NEW."id" AND "state" = 'OPEN';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "LibraryFine_finance_cancel" AFTER UPDATE ON "LibraryFine" FOR EACH ROW EXECUTE FUNCTION paideon_finance_fine_cancelled();
+
+-- The receipt counter is taken before the fine, in the order the accounts office takes them.
+CREATE FUNCTION paideon_finance_desk_order() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT NEW."fromFinance" THEN
+    PERFORM 1 FROM "FinanceCounter" WHERE "schoolId" = NEW."schoolId" AND "kind" = 'RECEIPT' FOR NO KEY UPDATE;
+  END IF;
+  RETURN NEW;
+END $$;
+-- The name sorts before "LibraryFinePayment_rules", so this runs first.
+CREATE TRIGGER "LibraryFinePayment_finance_order" BEFORE INSERT ON "LibraryFinePayment"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_desk_order();
+
+-- Money taken at the library is a payment in Finance, with a receipt (LIB-60).
+CREATE FUNCTION paideon_finance_desk_payment() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE h "FinanceCharge"%ROWTYPE; payer text; receipt uuid := gen_random_uuid(); payment uuid := gen_random_uuid();
+BEGIN
+  IF NEW."fromFinance" THEN RETURN NULL; END IF;
+  SELECT * INTO h FROM "FinanceCharge" WHERE "libraryFineId" = NEW."fineId";
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT x."fullName" INTO payer FROM "Student" s JOIN "Person" x ON x."id" = s."personId" WHERE s."id" = h."studentId";
+  INSERT INTO "FinanceReceipt" ("id", "schoolId", "kind", "createdById", "updatedById")
+    VALUES (receipt, NEW."schoolId", 'PAYMENT', NEW."recordedById", NEW."recordedById");
+  INSERT INTO "FinancePayment" ("id", "schoolId", "studentId", "amount", "date", "method", "payerName", "receiptId",
+                                "recordedById", "createdById", "updatedById")
+    VALUES (payment, NEW."schoolId", h."studentId", NEW."amount", paideon_finance_date(NEW."paidAt"), 'CASH', payer, receipt,
+            NEW."recordedById", NEW."recordedById", NEW."recordedById");
+  INSERT INTO "FinancePaymentAllocation" ("id", "schoolId", "paymentId", "chargeId", "amount", "atReceipt",
+                                          "libraryFinePaymentId", "createdById", "updatedById")
+    VALUES (gen_random_uuid(), NEW."schoolId", payment, h."id", NEW."amount", true, NEW."id", NEW."recordedById", NEW."recordedById");
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "LibraryFinePayment_to_finance" AFTER INSERT ON "LibraryFinePayment"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_desk_payment();
+
+-- A library payment is cancelled only when Finance has taken the money off, and
+-- one that says it came from Finance must have come from there.
+CREATE FUNCTION paideon_finance_library_match() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."cancelledAt" IS NOT NULL AND OLD."cancelledAt" IS NULL AND EXISTS (
+       SELECT 1 FROM "FinancePaymentAllocation" a JOIN "FinancePayment" p ON p."id" = a."paymentId"
+        WHERE a."libraryFinePaymentId" = NEW."id" AND a."releasedAt" IS NULL AND p."state" = 'VALID') THEN
+    PERFORM paideon_finance_refuse('LibraryFinePayment_in_finance', 'The payment is cancelled in Finance');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "LibraryFinePayment_finance_match" BEFORE UPDATE ON "LibraryFinePayment"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_library_match();
+CREATE FUNCTION paideon_finance_library_linked() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."fromFinance" AND paideon_finance_school_exists(NEW."schoolId")
+     AND NOT EXISTS (SELECT 1 FROM "FinancePaymentAllocation" WHERE "libraryFinePaymentId" = NEW."id") THEN
+    PERFORM paideon_finance_refuse('LibraryFinePayment_in_finance', 'The money is not recorded in Finance');
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER "LibraryFinePayment_finance_linked" AFTER INSERT ON "LibraryFinePayment" DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_library_linked();
+
+-- ───── Refunds (FIN-21, FIN-35) ─────
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_values" CHECK ("amount" > 0 AND btrim("reason") <> '');
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_decided" CHECK (
+  ("state" IN ('APPROVED', 'PAID', 'DECLINED')) = ("decidedById" IS NOT NULL)
+  AND ("state" IN ('APPROVED', 'PAID', 'DECLINED')) = ("decidedAt" IS NOT NULL)
+  AND ("state" = 'DECLINED') = ("declineReason" IS NOT NULL) AND ("declineReason" IS NULL OR btrim("declineReason") <> '')
+  AND ("state" = 'PAID') = ("paidOn" IS NOT NULL) AND ("state" = 'PAID') = ("paidBy" IS NOT NULL)
+  AND ("state" = 'PAID' OR "reference" IS NULL));
+ALTER TABLE "FinanceRefund" ADD CONSTRAINT "FinanceRefund_own" CHECK ("decidedById" IS DISTINCT FROM "proposedById");
+
+CREATE FUNCTION paideon_finance_refund() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE p "FinancePayment"%ROWTYPE; paid_in numeric; asked numeric; moved text[];
+BEGIN
+  PERFORM paideon_finance_lock(NEW."studentId");
+  IF NEW."paymentId" IS NOT NULL THEN
+    SELECT * INTO p FROM "FinancePayment" WHERE "id" = NEW."paymentId";
+  END IF;
+  SELECT COALESCE(sum("amount"), 0) INTO paid_in FROM "FinancePayment" WHERE "studentId" = NEW."studentId" AND "state" = 'VALID';
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_check_month(NEW."schoolId", paideon_finance_today(), 'FinanceRefund_month_closed');
+    IF NEW."state" <> 'PROPOSED' THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_state', 'A refund is proposed first');
+    END IF;
+    IF NEW."paymentId" IS NOT NULL AND (p."studentId" <> NEW."studentId" OR p."state" <> 'VALID') THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_payment', 'Not a valid payment of the student');
+    END IF;
+    -- A refund not yet paid of a payment since cancelled counts for nothing.
+    SELECT COALESCE(sum(r."amount"), 0) INTO asked FROM "FinanceRefund" r
+      LEFT JOIN "FinancePayment" y ON y."id" = r."paymentId"
+     WHERE r."studentId" = NEW."studentId"
+       AND (r."state" = 'PAID' OR (r."state" IN ('PROPOSED', 'APPROVED') AND (r."paymentId" IS NULL OR y."state" = 'VALID')));
+    IF asked + NEW."amount" > paid_in
+       OR (NEW."paymentId" IS NOT NULL AND NEW."amount" > p."amount" - paideon_finance_promised(p."id") - paideon_finance_refunded(p."id"))
+       OR (NEW."paymentId" IS NULL
+           AND NEW."amount" > paideon_finance_credit(NEW."studentId") - paideon_finance_reserved(NEW."studentId")) THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_amount', 'More than was paid, or than the credit');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD."state" = 'PROPOSED' AND NEW."state" IN ('APPROVED', 'DECLINED', 'CANCELLED') THEN
+    moved := CASE WHEN NEW."state" = 'CANCELLED' THEN ARRAY['state'] ELSE ARRAY['state', 'decidedById', 'decidedAt', 'declineReason'] END;
+    IF NEW."state" <> 'CANCELLED' THEN
+      NEW."decidedAt" := COALESCE(NEW."decidedAt", now());
+      IF NEW."decidedById" IS NOT DISTINCT FROM NEW."proposedById" THEN
+        PERFORM paideon_finance_refuse('FinanceRefund_own', 'Nobody approves what they proposed');
+      END IF;
+    END IF;
+    IF NEW."state" = 'APPROVED' AND NEW."paymentId" IS NOT NULL AND p."state" <> 'VALID' THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_payment', 'The payment has been cancelled');
+    END IF;
+    PERFORM paideon_finance_check_month(NEW."schoolId", paideon_finance_today(), 'FinanceRefund_month_closed');
+  ELSIF OLD."state" = 'APPROVED' AND NEW."state" = 'PAID' THEN
+    moved := ARRAY['state', 'paidOn', 'paidBy', 'reference'];
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."paidOn", 'FinanceRefund_month_closed');
+    IF NEW."paidOn" > paideon_finance_today() OR NEW."paidOn" < paideon_finance_date(NEW."decidedAt") THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_date', 'Paid after it was approved, and not in the future');
+    END IF;
+    SELECT COALESCE(sum("amount"), 0) INTO asked FROM "FinanceRefund" WHERE "studentId" = NEW."studentId" AND "state" = 'PAID';
+    IF asked + NEW."amount" > paid_in
+       OR (NEW."paymentId" IS NOT NULL AND (p."state" <> 'VALID' OR NEW."amount" > p."amount" - paideon_finance_refunded(p."id")))
+       OR (NEW."paymentId" IS NULL AND NEW."amount" > paideon_finance_credit(NEW."studentId")) THEN
+      PERFORM paideon_finance_refuse('FinanceRefund_amount', 'More than was paid, or than the credit');
+    END IF;
+  ELSIF NEW."state" = OLD."state" THEN
+    moved := ARRAY[]::text[];
+  ELSE
+    PERFORM paideon_finance_refuse('FinanceRefund_state', 'The refund is not in a state that allows this');
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), moved) THEN
+    PERFORM paideon_finance_refuse('FinanceRefund_fixed', 'A refund does not change after it is proposed');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceRefund_rules" BEFORE INSERT OR UPDATE ON "FinanceRefund" FOR EACH ROW EXECUTE FUNCTION paideon_finance_refund();
+CREATE FUNCTION paideon_finance_refund_paid() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."state" = 'APPROVED' AND NEW."state" = 'PAID' THEN
+    PERFORM paideon_finance_settle(NEW."studentId", NEW."updatedById");
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER "FinanceRefund_money" AFTER UPDATE ON "FinanceRefund" FOR EACH ROW EXECUTE FUNCTION paideon_finance_refund_paid();
+
+-- ───── Expenses (FIN-28 to FIN-30, FIN-33, FIN-35) ─────
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_values" CHECK ("amount" > 0 AND btrim("payee") <> '');
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_decided" CHECK (
+  ("state" <> 'WAITING' OR "decidedById" IS NULL) AND ("state" <> 'DECLINED' OR "decidedById" IS NOT NULL)
+  AND ("decidedById" IS NULL) = ("decidedAt" IS NULL));
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_cancel" CHECK (
+  ("state" = 'CANCELLED') = ("cancelReason" IS NOT NULL) AND ("state" = 'CANCELLED') = ("cancelledById" IS NOT NULL)
+  AND ("state" = 'CANCELLED') = ("cancelledAt" IS NOT NULL) AND ("cancelReason" IS NULL OR btrim("cancelReason") <> ''));
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_own" CHECK ("decidedById" IS DISTINCT FROM "recordedById");
+ALTER TABLE "FinanceExpense" ADD CONSTRAINT "FinanceExpense_own_cancel" CHECK ("cancelledById" IS DISTINCT FROM "recordedById");
+
+CREATE FUNCTION paideon_finance_expense() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE n integer; lim numeric; moved text[];
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinanceExpense_month_closed');
+    IF NEW."date" > paideon_finance_today() THEN
+      PERFORM paideon_finance_refuse('FinanceExpense_date', 'The date paid is not in the future');
+    END IF;
+    IF (SELECT "state" FROM "FinanceFund" WHERE "id" = NEW."fundId") = 'RETIRED'
+       OR (SELECT "state" FROM "FinanceExpenseCategory" WHERE "id" = NEW."categoryId") = 'RETIRED' THEN
+      PERFORM paideon_finance_refuse('FinanceExpense_retired', 'The fund or the category is retired');
+    END IF;
+    IF NEW."billId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "StoredFile" WHERE "id" = NEW."billId"
+         AND ("contentType" = 'application/pdf' OR "contentType" LIKE 'image/%')) THEN
+      PERFORM paideon_finance_refuse('FinanceExpense_bill', 'The bill is a PDF or an image');
+    END IF;
+    n := paideon_finance_next(NEW."schoolId", 'EXPENSE');
+    NEW."number" := 'EXP-' || lpad(n::text, GREATEST(5, length(n::text)), '0');
+    SELECT "expenseApprovalLimit" INTO lim FROM "FinanceSettings" WHERE "schoolId" = NEW."schoolId";
+    NEW."state" := CASE WHEN lim IS NULL OR NEW."amount" > lim THEN 'WAITING' ELSE 'RECORDED' END;
+    IF NEW."decidedById" IS NOT NULL OR NEW."cancelledById" IS NOT NULL THEN
+      PERFORM paideon_finance_refuse('FinanceExpense_state', 'A new expense is not decided');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD."state" = 'WAITING' AND NEW."state" IN ('RECORDED', 'DECLINED') THEN
+    moved := ARRAY['state', 'decidedById', 'decidedAt'];
+    NEW."decidedAt" := COALESCE(NEW."decidedAt", now());
+    IF NEW."decidedById" IS NULL OR NEW."decidedById" = NEW."recordedById" THEN
+      PERFORM paideon_finance_refuse('FinanceExpense_own', 'Nobody approves what they recorded');
+    END IF;
+  ELSIF OLD."state" = 'RECORDED' AND NEW."state" = 'CANCELLED' THEN
+    moved := ARRAY['state', 'cancelReason', 'cancelledById', 'cancelledAt'];
+    NEW."cancelledAt" := COALESCE(NEW."cancelledAt", now());
+    -- The cancellation is dated today: that month is open too, as for payments.
+    PERFORM paideon_finance_check_month(NEW."schoolId", paideon_finance_date(NEW."cancelledAt"), 'FinanceExpense_month_closed');
+  ELSIF NEW."state" = OLD."state" THEN
+    moved := ARRAY[]::text[];
+  ELSE
+    PERFORM paideon_finance_refuse('FinanceExpense_state', 'The expense is not in a state that allows this');
+  END IF;
+  IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), moved) THEN
+    PERFORM paideon_finance_refuse('FinanceExpense_fixed', 'An expense is never edited');
+  END IF;
+  IF NEW."state" <> OLD."state" THEN
+    PERFORM paideon_finance_check_month(NEW."schoolId", NEW."date", 'FinanceExpense_month_closed');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceExpense_rules" BEFORE INSERT OR UPDATE ON "FinanceExpense" FOR EACH ROW EXECUTE FUNCTION paideon_finance_expense();
+
+-- ───── Budgets (FIN-31) ─────
+ALTER TABLE "FinanceBudget" ADD CONSTRAINT "FinanceBudget_amount" CHECK ("amount" >= 0);
+
+-- ───── Closing a month (FIN-32 to FIN-34) ─────
+ALTER TABLE "FinanceMonthClosing" ADD CONSTRAINT "FinanceMonthClosing_first_day" CHECK (EXTRACT(DAY FROM "month") = 1);
+ALTER TABLE "FinanceMonthClosing" ADD CONSTRAINT "FinanceMonthClosing_reopened" CHECK (
+  ("state" = 'REOPENED') = ("reopenedById" IS NOT NULL) AND ("state" = 'REOPENED') = ("reopenReason" IS NOT NULL)
+  AND ("state" = 'REOPENED') = ("reopenedAt" IS NOT NULL) AND ("reopenReason" IS NULL OR btrim("reopenReason") <> ''));
+CREATE FUNCTION paideon_finance_closing() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW."month" <> OLD."month" OR NEW."schoolId" <> OLD."schoolId" THEN
+      PERFORM paideon_finance_refuse('FinanceMonthClosing_fixed', 'The month of a record does not change');
+    END IF;
+    IF OLD."state" = 'CLOSED' AND NEW."state" = 'REOPENED' THEN
+      NEW."reopenedAt" := COALESCE(NEW."reopenedAt", now());
+      IF NOT paideon_finance_only(to_jsonb(OLD), to_jsonb(NEW), ARRAY['state', 'reopenedById', 'reopenReason', 'reopenedAt']) THEN
+        PERFORM paideon_finance_refuse('FinanceMonthClosing_fixed', 'Reopening keeps who closed the month');
+      END IF;
+      PERFORM pg_advisory_xact_lock(paideon_finance_month_key(NEW."schoolId", NEW."month"));
+      RETURN NEW;
+    END IF;
+    IF NOT (OLD."state" = 'REOPENED' AND NEW."state" = 'CLOSED') THEN
+      PERFORM paideon_finance_refuse('FinanceMonthClosing_state', 'The month is not in a state that allows this');
+    END IF;
+  ELSIF NEW."state" <> 'CLOSED' THEN
+    PERFORM paideon_finance_refuse('FinanceMonthClosing_state', 'A month is closed first');
+  END IF;
+  -- Closing, the first time or again.
+  PERFORM pg_advisory_xact_lock(paideon_finance_month_key(NEW."schoolId", NEW."month"));
+  IF NEW."month" > paideon_finance_today() THEN
+    PERFORM paideon_finance_refuse('FinanceMonthClosing_future', 'A month that has not begun is not closed');
+  END IF;
+  IF EXISTS (SELECT 1 FROM "FinanceExpense" WHERE "schoolId" = NEW."schoolId" AND "state" = 'WAITING'
+              AND date_trunc('month', "date")::date = NEW."month")
+     OR EXISTS (SELECT 1 FROM "FinanceRefund" WHERE "schoolId" = NEW."schoolId" AND "state" = 'PROPOSED'
+              AND date_trunc('month', paideon_finance_date("createdAt"))::date = NEW."month") THEN
+    PERFORM paideon_finance_refuse('FinanceMonthClosing_waiting', 'Items dated in the month wait for approval');
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER "FinanceMonthClosing_rules" BEFORE INSERT OR UPDATE ON "FinanceMonthClosing"
+  FOR EACH ROW EXECUTE FUNCTION paideon_finance_closing();

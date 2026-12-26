@@ -10,3 +10,4 @@ export * from './domains/attendance/index.ts';
 export * from './domains/academics/index.ts';
 export * from './domains/activities/index.ts';
 export * from './domains/library/index.ts';
+export * from './domains/finance/index.ts';

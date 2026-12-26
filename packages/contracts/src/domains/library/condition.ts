@@ -102,6 +102,10 @@ export const LibraryFinePaymentSchema = z.object({
   amount: MoneySchema,
   paidAt: DateTimeSchema,
   recordedBy: LibraryActorSchema,
+  /** Taken at the accounts office (FIN-22). */
+  fromFinance: z.boolean(),
+  /** Set when Finance cancelled or refunded the payment; it then no longer counts. */
+  cancelledAt: DateTimeSchema.nullable(),
 });
 
 export const LibraryFineSchema = z.object({
@@ -115,7 +119,7 @@ export const LibraryFineSchema = z.object({
   paidAmount: MoneySchema,
   cancelledAmount: MoneySchema.nullable(),
   cancelReason: z.string().nullable(),
-  /** The fine, less payments and any cancelled amount. */
+  /** The fine, less payments that still count and any cancelled amount. */
   amountOwed: MoneySchema,
   createdAt: DateTimeSchema,
   payments: z.array(LibraryFinePaymentSchema),
