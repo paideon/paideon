@@ -196,6 +196,10 @@ model Student {
   schoolEventItemResults SchoolEventItemResult[] @relation("SchoolEventItemResult_student")
   studentAchievements StudentAchievement[] @relation("StudentAchievement_student")
   studentAchievementVersions StudentAchievementVersion[] @relation("StudentAchievementVersion_student")
+  financeCharges FinanceCharge[] @relation("FinanceCharge_student")
+  financeConcessions FinanceConcession[] @relation("FinanceConcession_student")
+  financePayments FinancePayment[] @relation("FinancePayment_student")
+  financeRefunds FinanceRefund[] @relation("FinanceRefund_student")
 
   @@unique([schoolId, id])
   @@unique([schoolId, personId])

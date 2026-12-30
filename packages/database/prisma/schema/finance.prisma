@@ -1,0 +1,618 @@
+enum FinanceListState {
+  ACTIVE
+  RETIRED
+}
+
+enum FinanceChargePeriod {
+  ONCE
+  EACH_TERM
+  EACH_YEAR
+}
+
+enum FinanceConcessionKind {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+enum FinanceChargeSource {
+  ISSUED
+  INDIVIDUAL
+  LIBRARY_FINE
+}
+
+enum FinanceChargeState {
+  OPEN
+  CANCELLED
+}
+
+enum FinanceConcessionState {
+  PROPOSED
+  APPROVED
+  DECLINED
+  ENDED
+}
+
+enum FinancePaymentMethod {
+  CASH
+  BANK_DEPOSIT
+}
+
+// A payment, an item of other income and a receipt.
+enum FinanceEntryState {
+  VALID
+  CANCELLED
+}
+
+enum FinanceReceiptKind {
+  PAYMENT
+  OTHER_INCOME
+}
+
+enum FinanceRefundState {
+  PROPOSED
+  APPROVED
+  PAID
+  DECLINED
+  CANCELLED
+}
+
+enum FinanceRefundMethod {
+  CASH
+  BANK_TRANSFER
+}
+
+enum FinanceExpenseState {
+  WAITING
+  RECORDED
+  DECLINED
+  CANCELLED
+}
+
+enum FinanceMonthState {
+  CLOSED
+  REOPENED
+}
+
+enum FinanceCounterKind {
+  RECEIPT
+  EXPENSE
+}
+
+// A school starts with one fund, "School fund" (FIN-02).
+model FinanceFund {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceFund_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  state FinanceListState @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeChargeTypes FinanceChargeType[] @relation("FinanceChargeType_fund")
+  financeSettingses FinanceSettings[] @relation("FinanceSettings_libraryFineFund")
+  financeCharges FinanceCharge[] @relation("FinanceCharge_fund")
+  financeOtherIncomes FinanceOtherIncome[] @relation("FinanceOtherIncome_fund")
+  financeExpenses FinanceExpense[] @relation("FinanceExpense_fund")
+  financeBudgets FinanceBudget[] @relation("FinanceBudget_fund")
+
+  @@unique([schoolId, id])
+}
+
+// "Library fine" is made for every school and is marked system (FIN-03).
+model FinanceChargeType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceChargeType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  fundId String @db.Uuid
+  fund FinanceFund @relation("FinanceChargeType_fund", fields: [schoolId, fundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  period FinanceChargePeriod
+  system Boolean @default(false)
+  state FinanceListState @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeFeeAmounts FinanceFeeAmount[] @relation("FinanceFeeAmount_chargeType")
+  financeCharges FinanceCharge[] @relation("FinanceCharge_chargeType")
+  financeConcessionChargeTypes FinanceConcessionChargeType[] @relation("FinanceConcessionChargeType_chargeType")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, fundId])
+}
+
+// The fee schedule (FIN-04). An empty grade or stream means every one.
+model FinanceFeeAmount {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceFeeAmount_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  chargeTypeId String @db.Uuid
+  chargeType FinanceChargeType @relation("FinanceFeeAmount_chargeType", fields: [schoolId, chargeTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  yearId String @db.Uuid
+  year AcademicYear @relation("FinanceFeeAmount_year", fields: [schoolId, yearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  termId String? @db.Uuid
+  term Term? @relation("FinanceFeeAmount_term", fields: [schoolId, termId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  gradeId String? @db.Uuid
+  grade Grade? @relation("FinanceFeeAmount_grade", fields: [schoolId, gradeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  streamId String? @db.Uuid
+  stream Stream? @relation("FinanceFeeAmount_stream", fields: [schoolId, streamId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, chargeTypeId, yearId])
+  @@index([schoolId, yearId])
+  @@index([schoolId, termId])
+  @@index([schoolId, gradeId])
+  @@index([schoolId, streamId])
+}
+
+model FinanceConcessionType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceConcessionType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  kind FinanceConcessionKind
+  value Decimal @db.Decimal(14, 2)
+  state FinanceListState @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeConcessions FinanceConcession[] @relation("FinanceConcession_type")
+
+  @@unique([schoolId, id])
+}
+
+model FinanceIncomeCategory {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceIncomeCategory_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  state FinanceListState @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeOtherIncomes FinanceOtherIncome[] @relation("FinanceOtherIncome_category")
+
+  @@unique([schoolId, id])
+}
+
+model FinanceExpenseCategory {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceExpenseCategory_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  name String
+  state FinanceListState @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeExpenses FinanceExpense[] @relation("FinanceExpense_category")
+  financeBudgets FinanceBudget[] @relation("FinanceBudget_category")
+
+  @@unique([schoolId, id])
+}
+
+// One record for each school, made with the school (FIN-39).
+model FinanceSettings {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceSettings_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  receiptPrefix String?
+  receiptMinDigits Int @default(5)
+  // Empty means the principal approves every expense (FIN-29).
+  expenseApprovalLimit Decimal? @db.Decimal(14, 2)
+  libraryFineFundId String @db.Uuid
+  libraryFineFund FinanceFund @relation("FinanceSettings_libraryFineFund", fields: [schoolId, libraryFineFundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+  @@index([schoolId, libraryFineFundId])
+}
+
+// Receipt and expense numbers are counted for each school. A counter row moves
+// in the same transaction as the record, so a rolled back record leaves no gap.
+model FinanceCounter {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceCounter_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  kind FinanceCounterKind
+  last Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, kind])
+}
+
+model FinanceCharge {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceCharge_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("FinanceCharge_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  chargeTypeId String @db.Uuid
+  chargeType FinanceChargeType @relation("FinanceCharge_chargeType", fields: [schoolId, chargeTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  fundId String @db.Uuid
+  fund FinanceFund @relation("FinanceCharge_fund", fields: [schoolId, fundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Empty only for a library fine at a school with no academic year yet.
+  yearId String? @db.Uuid
+  year AcademicYear? @relation("FinanceCharge_year", fields: [schoolId, yearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  termId String? @db.Uuid
+  term Term? @relation("FinanceCharge_term", fields: [schoolId, termId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Copied from the charge type, so that the database can refuse a repeat (FIN-07).
+  period FinanceChargePeriod
+  amount Decimal @db.Decimal(14, 2)
+  dueDate DateTime @db.Date
+  source FinanceChargeSource
+  note String?
+  libraryFineId String? @unique @db.Uuid
+  libraryFine LibraryFine? @relation("FinanceCharge_libraryFine", fields: [schoolId, libraryFineId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Empty for a library fine, which Paideon makes itself.
+  issuedById String? @db.Uuid
+  issuedBy Account? @relation("FinanceCharge_issuedBy", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  state FinanceChargeState @default(OPEN)
+  cancelReason String?
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("FinanceCharge_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  // The part of a library fine that the library cancelled after some was paid.
+  waivedAmount Decimal? @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financePaymentAllocations FinancePaymentAllocation[] @relation("FinancePaymentAllocation_charge")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, libraryFineId])
+  @@index([schoolId, studentId, state])
+  @@index([schoolId, state, dueDate])
+  @@index([schoolId, chargeTypeId])
+  @@index([schoolId, fundId])
+  @@index([schoolId, yearId])
+  @@index([schoolId, termId])
+  @@index([issuedById])
+  @@index([cancelledById])
+}
+
+model FinanceConcession {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceConcession_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("FinanceConcession_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  typeId String @db.Uuid
+  type FinanceConcessionType @relation("FinanceConcession_type", fields: [schoolId, typeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Copied from the type when proposed.
+  kind FinanceConcessionKind
+  value Decimal @db.Decimal(14, 2)
+  // "startsIn": exactly one of the two.
+  startsInTermId String? @db.Uuid
+  startsInTerm Term? @relation("FinanceConcession_startsInTerm", fields: [schoolId, startsInTermId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  startsInYearId String? @db.Uuid
+  startsInYear AcademicYear? @relation("FinanceConcession_startsInYear", fields: [schoolId, startsInYearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  endsOn DateTime? @db.Date
+  reason String
+  appliesToOpen Boolean
+  state FinanceConcessionState @default(PROPOSED)
+  proposedById String @db.Uuid
+  proposedBy Account @relation("FinanceConcession_proposedBy", fields: [proposedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("FinanceConcession_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  declineReason String?
+  endedById String? @db.Uuid
+  endedBy Account? @relation("FinanceConcession_endedBy", fields: [endedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  endedAt DateTime? @db.Timestamptz(3)
+  endReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financeConcessionChargeTypes FinanceConcessionChargeType[] @relation("FinanceConcessionChargeType_concession")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, state])
+  @@index([schoolId, state])
+  @@index([schoolId, typeId])
+  @@index([schoolId, startsInTermId])
+  @@index([schoolId, startsInYearId])
+  @@index([proposedById])
+  @@index([decidedById])
+  @@index([endedById])
+}
+
+// The charge types a concession covers. None means all of them.
+model FinanceConcessionChargeType {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceConcessionChargeType_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  concessionId String @db.Uuid
+  concession FinanceConcession @relation("FinanceConcessionChargeType_concession", fields: [schoolId, concessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  chargeTypeId String @db.Uuid
+  chargeType FinanceChargeType @relation("FinanceConcessionChargeType_chargeType", fields: [schoolId, chargeTypeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, concessionId, chargeTypeId])
+  @@index([schoolId, chargeTypeId])
+}
+
+// One sequence for the school, without gaps (FIN-18). The database sets number
+// and text when the row is inserted.
+model FinanceReceipt {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceReceipt_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  number Int @default(0)
+  text String @default("")
+  kind FinanceReceiptKind
+  state FinanceEntryState @default(VALID)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financePayment FinancePayment? @relation("FinancePayment_receipt")
+  financeOtherIncome FinanceOtherIncome? @relation("FinanceOtherIncome_receipt")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, number])
+}
+
+model FinancePayment {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinancePayment_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("FinancePayment_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  date DateTime @db.Date
+  method FinancePaymentMethod
+  bankSlip String?
+  payerName String
+  receiptId String @unique @db.Uuid
+  receipt FinanceReceipt @relation("FinancePayment_receipt", fields: [schoolId, receiptId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state FinanceEntryState @default(VALID)
+  cancelReason String?
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("FinancePayment_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  recordedById String @db.Uuid
+  recordedBy Account @relation("FinancePayment_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  // Back-relations
+  financePaymentAllocations FinancePaymentAllocation[] @relation("FinancePaymentAllocation_payment")
+  financeRefunds FinanceRefund[] @relation("FinanceRefund_payment")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, receiptId])
+  @@index([schoolId, date])
+  @@index([schoolId, studentId, state])
+  @@index([cancelledById])
+  @@index([recordedById])
+}
+
+// What a payment paid. A row never changes; money taken off a charge again
+// (cancelled charge, concession, refund) is shown by releasedAt.
+model FinancePaymentAllocation {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinancePaymentAllocation_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  paymentId String @db.Uuid
+  payment FinancePayment @relation("FinancePaymentAllocation_payment", fields: [schoolId, paymentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  chargeId String @db.Uuid
+  charge FinanceCharge @relation("FinancePaymentAllocation_charge", fields: [schoolId, chargeId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  // Applied when the payment was saved: these are the lines of the receipt.
+  atReceipt Boolean @default(false)
+  releasedAt DateTime? @db.Timestamptz(3)
+  // For a library fine: the same money as the library shows it (FIN-22).
+  libraryFinePaymentId String? @unique @db.Uuid
+  libraryFinePayment LibraryFinePayment? @relation("FinancePaymentAllocation_libraryFinePayment", fields: [schoolId, libraryFinePaymentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, libraryFinePaymentId])
+  @@index([schoolId, paymentId])
+  @@index([schoolId, chargeId])
+}
+
+model FinanceOtherIncome {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceOtherIncome_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fundId String @db.Uuid
+  fund FinanceFund @relation("FinanceOtherIncome_fund", fields: [schoolId, fundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  categoryId String @db.Uuid
+  category FinanceIncomeCategory @relation("FinanceOtherIncome_category", fields: [schoolId, categoryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  date DateTime @db.Date
+  amount Decimal @db.Decimal(14, 2)
+  payerName String
+  method FinancePaymentMethod
+  description String?
+  receiptId String @unique @db.Uuid
+  receipt FinanceReceipt @relation("FinanceOtherIncome_receipt", fields: [schoolId, receiptId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state FinanceEntryState @default(VALID)
+  cancelReason String?
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("FinanceOtherIncome_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  recordedById String @db.Uuid
+  recordedBy Account @relation("FinanceOtherIncome_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, receiptId])
+  @@index([schoolId, date])
+  @@index([schoolId, fundId])
+  @@index([schoolId, categoryId])
+  @@index([cancelledById])
+  @@index([recordedById])
+}
+
+model FinanceRefund {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceRefund_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentId String @db.Uuid
+  student Student @relation("FinanceRefund_student", fields: [schoolId, studentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  // Empty for a refund of credit.
+  paymentId String? @db.Uuid
+  payment FinancePayment? @relation("FinanceRefund_payment", fields: [schoolId, paymentId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  reason String
+  state FinanceRefundState @default(PROPOSED)
+  proposedById String @db.Uuid
+  proposedBy Account @relation("FinanceRefund_proposedBy", fields: [proposedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("FinanceRefund_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  declineReason String?
+  paidOn DateTime? @db.Date
+  paidBy FinanceRefundMethod?
+  reference String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@index([schoolId, state])
+  @@index([schoolId, studentId, state])
+  @@index([schoolId, paymentId])
+  @@index([proposedById])
+  @@index([decidedById])
+}
+
+model FinanceExpense {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceExpense_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // Made by Paideon; Assets quotes it (AST-24).
+  number String @default("")
+  fundId String @db.Uuid
+  fund FinanceFund @relation("FinanceExpense_fund", fields: [schoolId, fundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  categoryId String @db.Uuid
+  category FinanceExpenseCategory @relation("FinanceExpense_category", fields: [schoolId, categoryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  payee String
+  date DateTime @db.Date
+  amount Decimal @db.Decimal(14, 2)
+  description String?
+  reference String?
+  billId String? @db.Uuid
+  bill StoredFile? @relation("FinanceExpense_bill", fields: [schoolId, billId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  state FinanceExpenseState @default(WAITING)
+  recordedById String @db.Uuid
+  recordedBy Account @relation("FinanceExpense_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedById String? @db.Uuid
+  decidedBy Account? @relation("FinanceExpense_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedAt DateTime? @db.Timestamptz(3)
+  cancelReason String?
+  cancelledById String? @db.Uuid
+  cancelledBy Account? @relation("FinanceExpense_cancelledBy", fields: [cancelledById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, number])
+  @@index([schoolId, date])
+  @@index([schoolId, state])
+  @@index([schoolId, fundId])
+  @@index([schoolId, categoryId])
+  @@index([schoolId, billId])
+  @@index([recordedById])
+  @@index([decidedById])
+  @@index([cancelledById])
+}
+
+model FinanceBudget {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceBudget_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fundId String @db.Uuid
+  fund FinanceFund @relation("FinanceBudget_fund", fields: [schoolId, fundId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  yearId String @db.Uuid
+  year AcademicYear @relation("FinanceBudget_year", fields: [schoolId, yearId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  categoryId String @db.Uuid
+  category FinanceExpenseCategory @relation("FinanceBudget_category", fields: [schoolId, categoryId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  amount Decimal @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, fundId, yearId, categoryId])
+  @@index([schoolId, yearId])
+  @@index([schoolId, categoryId])
+}
+
+model FinanceMonthClosing {
+  id String @id @default(uuid(7)) @db.Uuid
+  schoolId String @db.Uuid
+  school School @relation("FinanceMonthClosing_school", fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  // The first day of the month.
+  month DateTime @db.Date
+  state FinanceMonthState @default(CLOSED)
+  closedById String @db.Uuid
+  closedBy Account @relation("FinanceMonthClosing_closedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  closedAt DateTime @default(now()) @db.Timestamptz(3)
+  reopenedById String? @db.Uuid
+  reopenedBy Account? @relation("FinanceMonthClosing_reopenedBy", fields: [reopenedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reopenReason String?
+  reopenedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdById String? @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedById String? @db.Uuid
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, month])
+  @@index([closedById])
+  @@index([reopenedById])
+}

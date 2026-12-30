@@ -497,6 +497,7 @@ model LibraryFine {
 
   // Back-relations
   libraryFinePayments LibraryFinePayment[] @relation("LibraryFinePayment_fine")
+  financeCharge FinanceCharge? @relation("FinanceCharge_libraryFine")
 
   @@unique([schoolId, id])
   @@unique([schoolId, loanId])
@@ -530,10 +531,18 @@ model LibraryFinePayment {
   paidAt DateTime @db.Timestamptz(3)
   recordedById String @db.Uuid
   recordedBy Account @relation("LibraryFinePayment_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // Set by Finance: the money was recorded at the accounts office, or from the
+  // student's credit (FIN-22).
+  fromFinance Boolean @default(false)
+  // Set by Finance when the money is taken off again (payment cancelled, refund).
+  cancelledAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   createdById String? @db.Uuid
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
   updatedById String? @db.Uuid
+
+  // Back-relations
+  financePaymentAllocation FinancePaymentAllocation? @relation("FinancePaymentAllocation_libraryFinePayment")
 
   @@unique([schoolId, id])
   @@index([schoolId, fineId])
